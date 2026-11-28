@@ -113,6 +113,23 @@ app_password=$(curl -fsS -u "$user:$password" -H 'OCS-APIRequest: true' \
     "http://localhost:$port/ocs/v2.php/core/getapppassword?format=json" \
     | grep -o '"apppassword":"[^"]*"' | cut -d'"' -f4)
 
+# The web server answers the News API with 404 for a few seconds after
+# occ enabled it (2-3 s on Nextcloud 33): ask until it answers, waiting
+# twice as long after each attempt.
+delay=1
+for attempt in 1 2 3 4 5; do
+    if curl -fsS -o /dev/null -u "$user:$app_password" \
+        "http://localhost:$port/index.php/apps/news/api/v1-3/version" 2>/dev/null; then
+        break
+    fi
+    if ((attempt == 5)); then
+        echo "The News API didn't answer after $attempt attempts" >&2
+        exit 1
+    fi
+    sleep "$delay"
+    delay=$((delay * 2))
+done
+
 REN_E2E_SERVER="http://localhost:$port" REN_E2E_USER=$user REN_E2E_PASSWORD=$app_password \
     REN_E2E_ACCOUNT_PASSWORD=$password \
     cargo test --locked -p ren-sync --test nextcloud "$@" -- --ignored
