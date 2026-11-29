@@ -37,6 +37,7 @@ it.
 | M10b | [0017 — Release features](0017-release-features.md) | The name and logo, one instance, broken feeds, managing feeds, Servo's dialogs |
 | M11 | [0018 — Release](0018-release.md) | Third-party notices, the application id, install layout, vendoring |
 | — | [0019 — CI](0019-ci.md) | The workflows and checks; performance tracking with Bencher |
+| — | [0020 — Release binaries](0020-release-binaries.md) | Tarballs for x86_64 and aarch64 from tags, built on Ubuntu 22.04; draft releases |
 
 New records take the next number; see "Changes" in
 [`CONTRIBUTING.md`](../../CONTRIBUTING.md).

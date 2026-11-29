@@ -102,7 +102,24 @@ Secret Service, the app password can come from a command
 
 ## Installing
 
-There are no packages yet; Ren is built from source. It needs Rust 1.92
+There are no packages yet. Each
+[release](https://github.com/pprkut/ren/releases) has Ren for x86_64 and
+aarch64 Linux (glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36
+and later), which unpacks into a prefix of your choice:
+
+```sh
+tar -xf ren-0.1.0-linux-x86_64.tar.xz --strip-components=1 -C ~/.local
+```
+
+That puts `ren` into `~/.local/bin`, its Servo helper into
+`~/.local/libexec/ren` and the `.desktop` file and icons into
+`~/.local/share`, where the desktop finds them. `SHA256SUMS` has the
+files' checksums, and `gh attestation verify FILE --repo pprkut/ren`
+checks that a file was built by the release's workflow.
+
+### From source
+
+It needs Rust 1.92
 or newer and the fontconfig development files; the web page tabs need
 what Servo needs to build (clang, Python 3, and for SpiderMonkey a C++
 compiler; see [Servo's
@@ -128,9 +145,10 @@ alone builds Ren without it (`just helper=false install`).
 
 ### For packagers
 
-For building without the network, `just vendor` puts the crates of both
-workspaces into `vendor.tar.xz`, to go with a release; `just
-build-vendored` unpacks it into the source and builds from it (with
+For building without the network, each release has the crates of both
+workspaces in `ren-VERSION-vendor.tar.xz` (`just vendor` makes it as
+`vendor.tar.xz`); `just build-vendored ren-VERSION-vendor.tar.xz`
+unpacks it into the source and builds from it (with
 `MOZJS_FROM_SOURCE=1` so SpiderMonkey isn't downloaded either). `just
 install` installs the `.desktop` file, the AppStream metadata, the icons
 and the documentation along with the programs.
