@@ -61,7 +61,7 @@ SPDX-License-Identifier: CC0-1.0
     <internet>first-run</internet>
   </requires>
   <releases>
-    <release version="0.1.0" type="development" date="2026-10-15">
+    <release version="0.1.0" type="stable" date="2026-11-30">
       <description>
         <p>The first release.</p>
       </description>
