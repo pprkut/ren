@@ -6,3 +6,5 @@
 /.cargo
 /vendor
 /vendor.tar.xz
+# just dist, dist-vendor
+/dist

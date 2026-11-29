@@ -219,19 +219,31 @@ vendor:
     tar -C "$work" -cf - .cargo vendor | xz -T0 > vendor.tar.xz
     ls -l vendor.tar.xz
 
-# Unpack vendor.tar.xz into the source: .cargo/config.toml and vendor/
-vendor-extract:
+# Unpack vendor.tar.xz (or a release's ren-VERSION-vendor.tar.xz) into the source: .cargo/config.toml and vendor/
+vendor-extract file="vendor.tar.xz":
     rm -rf vendor
-    tar -xf vendor.tar.xz
+    tar -xf {{file}}
 
-# Build like `just build`, from vendor.tar.xz without the network (MOZJS_FROM_SOURCE=1 for SpiderMonkey)
-build-vendored: vendor-extract
+# Build like `just build`, from vendor.tar.xz (or a release's) without the network (MOZJS_FROM_SOURCE=1 for SpiderMonkey)
+build-vendored file="vendor.tar.xz": (vendor-extract file)
     cargo build --frozen --release
     cd crates/ren-servo && cargo build --frozen --release
 
 # Remove what vendor and vendor-extract made
 clean-vendor:
     rm -rf .cargo vendor vendor.tar.xz
+
+# Build the release tarball for this machine's architecture into dist/: ren and its Servo helper in the install layout
+dist:
+    scripts/dist.sh
+
+# Vendor both workspaces' crates into dist/, as the release's ren-VERSION-vendor.tar.xz
+dist-vendor:
+    scripts/dist.sh --vendor
+
+# Check that Cargo.toml, the Servo helper's and the AppStream metadata have the same version, and the tag if given (v0.1.0)
+release-check tag="":
+    scripts/release-check.sh {{tag}}
 
 # Render the logo's PNGs for the icon theme into data/icons (needs rsvg-convert)
 icons:
