@@ -34,8 +34,12 @@ SPDX-License-Identifier: CC0-1.0
   <url type="vcs-browser">https://github.com/pprkut/ren</url>
   <screenshots>
     <screenshot type="default">
-      <caption>The feeds, the articles and the welcome page</caption>
+      <caption>The feeds and folders, the list of articles and an article</caption>
       <image>https://raw.githubusercontent.com/pprkut/ren/master/data/screenshot.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The article's web page in a tab</caption>
+      <image>https://raw.githubusercontent.com/pprkut/ren/master/data/screenshot-tab.png</image>
     </screenshot>
   </screenshots>
   <categories>

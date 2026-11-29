@@ -38,10 +38,13 @@ kept ids lower case; the name users see is "Ren".
 The `.desktop` file: Network, Feed and News, `SingleMainWindow` (M10b's
 one instance), `StartupNotify` (its token goes to the running Ren on a
 second start). The AppStream metadata: summary, description, the
-homepage, a screenshot (`data/screenshot.png`, served from the
-repository), OARS rating, keyboard and pointer, and 0.1.0 as a
-development release until it's tagged. Both validate
-(`desktop-file-validate`, `appstreamcli validate --pedantic`).
+homepage, two screenshots (`data/screenshot.png` and
+`data/screenshot-tab.png`, the made-up account of `just screenshots`,
+served from the repository's `master`), OARS rating, keyboard and
+pointer, and the releases. Both validate (`desktop-file-validate`,
+`appstreamcli validate --pedantic`); the validator runs offline, as a
+screenshot is only on `master` once merged, and `just validate-data`
+checks instead that the files the links name are in the repository.
 
 ## Icons
 

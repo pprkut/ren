@@ -12,12 +12,16 @@
 #   main-dark.webp   the same, dark
 #   tab.webp         its web page in a tab (Servo's helper)
 #
+# and the light ones as PNG for the AppStream metadata, which links them
+# (PNG_DIR): screenshot.png and screenshot-tab.png.
+#
 # Usage: scripts/screenshots.sh
 #
 # Environment:
 #   REN      the ren binary (default target/release/ren, from `just
 #            build`; Servo's helper is looked for next to it)
 #   OUT_DIR  where the screenshots go (default docs/screenshots)
+#   PNG_DIR  where the AppStream metadata's go (default data)
 #   PORT     the local web server's port (default 8737)
 #
 # Needs Xvfb, xdotool, ImageMagick (magick), rsvg-convert, cwebp and
@@ -28,6 +32,7 @@ cd "$(dirname "$0")/.."
 
 REN=$(realpath "${REN:-target/release/ren}")
 OUT_DIR=${OUT_DIR:-docs/screenshots}
+PNG_DIR=${PNG_DIR:-data}
 PORT=${PORT:-8737}
 WIDTH=1280
 HEIGHT=800
@@ -80,7 +85,7 @@ export DISPLAY=:$display
 unset WAYLAND_DISPLAY
 export TZ=UTC
 
-mkdir -p "$OUT_DIR"
+mkdir -p "$OUT_DIR" "$PNG_DIR"
 
 # The window of the ren with PID $1 (by its PID, never its title).
 window_of() {
@@ -94,10 +99,17 @@ window_of() {
     return 1
 }
 
+# Window $1 into $OUT_DIR/$2.webp and, if given, $PNG_DIR/$3 (without
+# the time it was written, so an unchanged picture is the same file).
 shot() {
     magick import -window "$1" "$tmp/$2.png"
     cwebp -quiet -lossless -z 9 "$tmp/$2.png" -o "$OUT_DIR/$2.webp"
     echo "$OUT_DIR/$2.webp"
+    if [[ -n ${3:-} ]]; then
+        magick "$tmp/$2.png" -strip -define png:exclude-chunks=date,time \
+            -define png:compression-level=9 "$PNG_DIR/$3"
+        echo "$PNG_DIR/$3"
+    fi
 }
 
 for scheme in light dark; do
@@ -113,12 +125,16 @@ for scheme in light dark; do
     # J opens the first article.
     xdotool key j
     sleep 2
-    shot "$window" "main-$scheme"
+    if [[ $scheme == light ]]; then
+        shot "$window" "main-$scheme" screenshot.png
+    else
+        shot "$window" "main-$scheme"
+    fi
     if [[ $scheme == light ]]; then
         # O opens its page in a tab; the helper starts and loads it.
         xdotool key o
         sleep 10
-        shot "$window" tab
+        shot "$window" tab screenshot-tab.png
     fi
     kill "$ren"
     wait "$ren" 2>/dev/null || true

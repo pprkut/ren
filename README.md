@@ -147,7 +147,7 @@ coding agents. `just` lists the tasks: `just check-light` runs the checks
 without the rendering engines, `just check` with them (CI runs the same
 recipes, in `.github/workflows/`), `just test-nextcloud` the end-to-end
 test against Nextcloud in a container, and `just screenshots` takes the
-screenshots above.
+screenshots above and the AppStream metadata's.
 
 ## Licence
 
