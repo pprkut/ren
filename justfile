@@ -55,10 +55,19 @@ editorconfig:
 shellcheck:
     shellcheck scripts/*.sh
 
-# Validate the .desktop file and the AppStream metadata (desktop-file-utils, appstream)
+# Validate the .desktop file and the AppStream metadata (desktop-file-utils, appstream); the files its URLs on master link must be in the repository
 validate-data:
+    #!/usr/bin/env bash
+    set -euo pipefail
     desktop-file-validate data/{{appid}}.desktop
-    appstreamcli validate --pedantic data/{{appid}}.metainfo.xml
+    # Offline: a screenshot added with the metadata's link to it is only
+    # on master once merged. Instead, the files the links name must be
+    # here.
+    appstreamcli validate --pedantic --no-net data/{{appid}}.metainfo.xml
+    master=https://raw.githubusercontent.com/pprkut/ren/master/
+    for file in $(grep -o "$master[^<]*" data/{{appid}}.metainfo.xml); do
+        [[ -f ${file#"$master"} ]] || { echo "${file#"$master"}, linked by the AppStream metadata, is missing" >&2; exit 1; }
+    done
 
 # Check the formatting of both workspaces
 fmt-check:
