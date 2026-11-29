@@ -1,0 +1,156 @@
+# SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+# SPDX-License-Identifier: CC0-1.0
+
+name: Release
+
+# A release's files, for a tag v*: ren and its Servo helper for x86_64
+# and aarch64 Linux, the vendored crates, their SHA-256 sums and build
+# provenance, in a draft release to read and publish by hand. Pull
+# requests that change how they're made build them, without a release.
+# See docs/decisions/0020-release-binaries.md.
+on:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/actions/setup-rust/**
+      - scripts/dist.sh
+      - scripts/release-check.sh
+      - justfile
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The version in Cargo.toml, the helper's and the AppStream metadata,
+  # and the tag's.
+  check:
+    name: Check the version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
+        with:
+          tool: just
+      - id: version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: echo "version=$(just release-check "$TAG")" >> "$GITHUB_OUTPUT"
+
+  # Built on each architecture's own runner, without the build cache: a
+  # release is built from nothing but the tag. On Ubuntu 22.04 for its
+  # glibc 2.35, so the binaries also run on Ubuntu 22.04, Debian 12 and
+  # Fedora 36.
+  build:
+    name: Build for ${{ matrix.arch }}
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-rust
+        with:
+          cache: false
+      - run: just dist
+      # The newest glibc symbol the binaries need, and their libraries.
+      - name: Requirements
+        shell: bash
+        run: |
+          {
+              echo '```'
+              for bin in target/release/ren target/release/ren-servo; do
+                  echo "$bin: $(objdump -T "$bin" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)"
+                  objdump -p "$bin" | awk '/NEEDED/ { print "  " $2 }'
+              done
+              echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.arch }}
+          path: dist/*.tar.xz
+          if-no-files-found: error
+          retention-days: 7
+
+  vendor:
+    name: Vendor the crates
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-rust
+        with:
+          system-libraries: false
+          cache: false
+      - run: just dist-vendor
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-vendor
+          path: dist/*.tar.xz
+          if-no-files-found: error
+          retention-days: 7
+
+  # In a job of its own, which runs none of the crates' code: the right
+  # to write the release and to the attestations' OIDC token. The release
+  # is a draft, with GitHub's notes from the pull requests; it's
+  # published by hand.
+  release:
+    name: Draft the release
+    needs: [check, build, vendor]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release
+      id-token: write # the attestations' signature
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: SHA-256 sums
+        working-directory: dist
+        run: sha256sum -- *.tar.xz | tee SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.tar.xz
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.check.outputs.version }}
+        shell: bash
+        run: |
+          args=(--draft --verify-tag --generate-notes --title "Ren $VERSION")
+          [[ "$VERSION" == *-* ]] && args+=(--prerelease)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${args[@]}" dist/*

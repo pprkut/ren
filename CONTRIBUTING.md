@@ -73,6 +73,11 @@ runs:
   that are steady on GitHub's runners (`just measure-ci`), uploaded to
   Bencher by `performance-upload.yml`; `performance-closed.yml` archives a
   closed pull request's branch there.
+- `release.yml`, for tags `v*` and pull requests that change it: the
+  version check, the tarballs of both architectures and the vendored
+  crates (`just release-check`, `dist`, `dist-vendor`), then a draft
+  release with them. How to release is in
+  [0020](docs/decisions/0020-release-binaries.md).
 
 Keep it green. The default builds stay fast: the engines are only built
 in `full-tests.yml` and `performance.yml`, which run for pull requests,
