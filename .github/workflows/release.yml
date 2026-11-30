@@ -79,8 +79,12 @@ jobs:
           cache: false
       - run: just dist
       # The newest glibc symbol the binaries need, and their libraries.
+      # Fails if they need a newer glibc than the one the release promises
+      # (a prebuilt library, SpiderMonkey's say, could bring one in).
       - name: Requirements
         shell: bash
+        env:
+          GLIBC_MAX: "2.35"
         run: |
           {
               echo '```'
@@ -90,6 +94,16 @@ jobs:
               done
               echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          status=0
+          for bin in target/release/ren target/release/ren-servo; do
+              glibc=$(objdump -T "$bin" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
+              newest=$(printf '%s\n' "GLIBC_$GLIBC_MAX" "$glibc" | sort -V | tail -n 1)
+              if [[ "$newest" != "GLIBC_$GLIBC_MAX" ]]; then
+                  echo "::error::$bin needs $glibc, newer than the release's glibc $GLIBC_MAX"
+                  status=1
+              fi
+          done
+          exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-${{ matrix.arch }}
