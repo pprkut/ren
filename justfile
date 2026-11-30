@@ -222,7 +222,7 @@ vendor:
 # Unpack vendor.tar.xz (or a release's ren-VERSION-vendor.tar.xz) into the source: .cargo/config.toml and vendor/
 vendor-extract file="vendor.tar.xz":
     rm -rf vendor
-    tar -xf {{file}}
+    tar -xf {{quote(file)}}
 
 # Build like `just build`, from vendor.tar.xz (or a release's) without the network (MOZJS_FROM_SOURCE=1 for SpiderMonkey)
 build-vendored file="vendor.tar.xz": (vendor-extract file)
@@ -243,7 +243,7 @@ dist-vendor:
 
 # Check that Cargo.toml, the Servo helper's and the AppStream metadata have the same version, and the tag if given (v0.1.0)
 release-check tag="":
-    scripts/release-check.sh {{tag}}
+    scripts/release-check.sh {{quote(tag)}}
 
 # Render the logo's PNGs for the icon theme into data/icons (needs rsvg-convert)
 icons:
