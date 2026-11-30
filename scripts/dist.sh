@@ -21,8 +21,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 out=${DIST_DIR:-dist}
-version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
-[[ -n "$version" ]] || { echo "no version in Cargo.toml" >&2; exit 1; }
+# The version, which must be the same everywhere it's written.
+version=$(scripts/release-check.sh)
 mkdir -p "$out"
 
 if [[ "${1:-}" == --vendor ]]; then
