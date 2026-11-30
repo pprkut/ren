@@ -44,7 +44,8 @@ served from the repository's `master`), OARS rating, keyboard and
 pointer, and the releases. Both validate (`desktop-file-validate`,
 `appstreamcli validate --pedantic`); the validator runs offline, as a
 screenshot is only on `master` once merged, and `just validate-data`
-checks instead that the files the links name are in the repository.
+checks instead that every link into the repository goes to `master` and
+names a file that's in it.
 
 ## Icons
 

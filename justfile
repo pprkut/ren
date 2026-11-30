@@ -64,10 +64,17 @@ validate-data:
     # on master once merged. Instead, the files the links name must be
     # here.
     appstreamcli validate --pedantic --no-net data/{{appid}}.metainfo.xml
+    # Every link into the repository's files goes to master, and at
+    # least one does (the screenshots): no match isn't a pass.
     master=https://raw.githubusercontent.com/pprkut/ren/master/
-    for file in $(grep -o "$master[^<]*" data/{{appid}}.metainfo.xml); do
-        [[ -f ${file#"$master"} ]] || { echo "${file#"$master"}, linked by the AppStream metadata, is missing" >&2; exit 1; }
-    done
+    links=0
+    while IFS= read -r url; do
+        links=$((links + 1))
+        [[ $url == "$master"* ]] || { echo "$url, in the AppStream metadata, doesn't link a file on master ($master)" >&2; exit 1; }
+        file=${url#"$master"}
+        [[ -f $file ]] || { echo "$file, linked by the AppStream metadata, is missing" >&2; exit 1; }
+    done < <(grep -oE 'https?://raw\.githubusercontent\.com/[^<]*' data/{{appid}}.metainfo.xml)
+    ((links > 0)) || { echo "the AppStream metadata links no file on master" >&2; exit 1; }
 
 # Check the formatting of both workspaces
 fmt-check:
@@ -233,7 +240,7 @@ icons:
         rsvg-convert -w $size -h $size crates/ren/icons/$svg -o data/icons/${size}x$size/{{appid}}.png
     done
 
-# Take the README's screenshots of what `just build` built, with a made-up account on a display of its own (Xvfb), into docs/screenshots
+# Take the README's screenshots of what `just build` built, with a made-up account on a display of its own (Xvfb), into docs/screenshots, and the AppStream metadata's PNGs into data/
 screenshots:
     scripts/screenshots.sh
 
