@@ -76,6 +76,10 @@ validate-data:
     done < <(grep -oE 'https?://raw\.githubusercontent\.com/[^<]*' data/{{appid}}.metainfo.xml)
     ((links > 0)) || { echo "the AppStream metadata links no file on master" >&2; exit 1; }
 
+# Validate the AppStream metadata online: its URLs must answer, the screenshots on master too (appstream; CI runs it on master)
+validate-data-net:
+    appstreamcli validate --pedantic data/{{appid}}.metainfo.xml
+
 # Check the formatting of both workspaces
 fmt-check:
     cargo fmt --all --check

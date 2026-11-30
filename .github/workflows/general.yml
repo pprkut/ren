@@ -94,6 +94,10 @@ jobs:
         with:
           tool: just
       - run: just validate-data
+      # Online, the URLs must answer too; only on master, where the
+      # screenshots a branch adds are once it's merged.
+      - if: github.ref == 'refs/heads/master'
+        run: just validate-data-net
 
   # The workflows and actions, for the mistakes zizmor knows: injections,
   # credentials, unpinned actions, too many permissions.
