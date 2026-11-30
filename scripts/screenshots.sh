@@ -112,6 +112,34 @@ shot() {
     fi
 }
 
+# Wait until the web server has served the page and then its chart,
+# after line $1 of its log: only the tab asks for the page, so the
+# helper has started and loaded both.
+tab_loaded() {
+    for _ in $(seq 240); do
+        tail -n "+$(($1 + 1))" "$tmp/http.log" |
+            awk '/"GET \/pond\.html /{page=1} page && /"GET \/pond-chart\.png /{found=1} END{exit !found}' &&
+            return
+        sleep 0.25
+    done
+    echo "the tab didn't load its page in 60 s" >&2
+    cat "$tmp/http.log" >&2
+    return 1
+}
+
+# Wait until window $1 has drawn it: two captures a second apart the
+# same.
+tab_settled() {
+    magick import -window "$1" "$tmp/settle-0.png"
+    for i in $(seq 30); do
+        sleep 1
+        magick import -window "$1" "$tmp/settle-$((i % 2)).png"
+        magick compare -metric AE "$tmp/settle-0.png" "$tmp/settle-1.png" null: 2>/dev/null && return
+    done
+    echo "the tab didn't settle in 30 s" >&2
+    return 1
+}
+
 for scheme in light dark; do
     "$REN" --dump "$tmp/dump" --color-scheme "$scheme" --bundled-icons >"$tmp/ren-$scheme.log" 2>&1 &
     ren=$!
@@ -132,8 +160,10 @@ for scheme in light dark; do
     fi
     if [[ $scheme == light ]]; then
         # O opens its page in a tab; the helper starts and loads it.
+        log_lines=$(wc -l <"$tmp/http.log")
         xdotool key o
-        sleep 10
+        tab_loaded "$log_lines"
+        tab_settled "$window"
         shot "$window" tab screenshot-tab.png
     fi
     kill "$ren"
