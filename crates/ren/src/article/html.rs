@@ -132,10 +132,8 @@ impl ShellProvider for Shell {
         }
     }
 
-    fn get_clipboard_text(&self) -> Result<String, ClipboardError> {
-        self.with_clipboard(|clipboard| clipboard.get_text())
-    }
-
+    // No `request_clipboard_text`: Blitz reads the clipboard only to paste
+    // into a focused text input, and ren passes on no Ctrl+V.
     fn set_clipboard_text(&self, text: String) -> Result<(), ClipboardError> {
         // The clipboard keeps serving the text while `Shell` lives.
         self.with_clipboard(|clipboard| clipboard.set_text(text))
@@ -767,7 +765,7 @@ impl HtmlView {
             PointerKind::Move => {}
         }
         let event = BlitzPointerEvent {
-            id: BlitzPointerId::Mouse,
+            id: BlitzPointerId::MOUSE,
             is_primary: true,
             coords: self.coords(x, y),
             button,
@@ -837,6 +835,9 @@ impl HtmlView {
         let (x, y) = self.pointer;
         let event = BlitzWheelEvent {
             delta: BlitzWheelDelta::Pixels(f64::from(dx), f64::from(dy)),
+            // Slint reports neither gestures nor the device.
+            phase: Default::default(),
+            source: Default::default(),
             coords: self.coords(x, y),
             buttons: self.buttons,
             mods: mods.blitz(),
@@ -887,7 +888,7 @@ impl HtmlView {
             layout
                 .size
                 .height
-                .max(layout.scrollable_overflow_rect.bottom)
+                .max(layout.scrollable_overflow_rect.bottom())
         });
         (
             doc.viewport_scroll().y as f32,
