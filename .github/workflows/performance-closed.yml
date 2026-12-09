@@ -20,12 +20,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {}
     steps:
+      # The runner's variable: the expression github.event_path was empty.
       - name: Copy the event's payload
-        env:
-          EVENT: ${{ github.event_path }}
         run: |
           mkdir closed
-          cp "$EVENT" closed/event.json
+          cp "$GITHUB_EVENT_PATH" closed/event.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: closed
