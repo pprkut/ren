@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+# SPDX-License-Identifier: CC0-1.0
+
+name: Performance archive
+
+# Archives a closed pull request's branch in Bencher (pr-<number>, see
+# performance-upload.yml), after performance-closed.yml kept its event's
+# payload. workflow_run runs master's copy of this workflow with the
+# Bencher key, also for pull requests from forks, so it never runs their
+# code: it checks out nothing, and the artifact is data. Only the pull
+# request's number is taken from it, checked against GitHub's answer.
+# GitHub refuses pull_request_target on public repositories by default
+# since December 2026 (docs/decisions/0019-ci.md).
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] checks out and runs nothing of the pull request's
+    workflows: [Performance closed]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  archive:
+    name: Archive the branch in Bencher
+    # Not in forks of the repository, which have no Bencher key.
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'pull_request'
+      && !github.event.repository.fork
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # the closing run's artifact
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: closed
+          path: closed
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # The number from the artifact, the rest from GitHub: the pull
+      # request must be closed, at the commit the closing run ran.
+      - name: Check the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          number=$(jq -r '.pull_request.number' closed/event.json)
+          if [[ ! $number =~ ^[1-9][0-9]{0,9}$ ]]; then
+              echo "::error::not a pull request number"
+              exit 1
+          fi
+          gh api "repos/$REPOSITORY/pulls/$number" >pull-request.json
+          state=$(jq -r '.state' pull-request.json)
+          head=$(jq -r '.head.sha' pull-request.json)
+          if [[ $state != closed || $head != "$HEAD_SHA" ]]; then
+              # Reopened or pushed to since: its branch is still used.
+              echo "::notice::pull request $number is $state at $head, not closed at $HEAD_SHA; not archived"
+              exit 0
+          fi
+          echo "number=$number" >>"$GITHUB_OUTPUT"
+
+      - uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1 # v0.6.19
+        if: steps.pr.outputs.number
+
+      # A pull request that was never measured has no branch.
+      - name: Archive
+        if: steps.pr.outputs.number
+        env:
+          BENCHER_PROJECT: ${{ vars.BENCHER_PROJECT || 'ren' }}
+          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          bencher archive --branch "pr-$PR_NUMBER" ||
+              echo "::notice::no branch pr-$PR_NUMBER in Bencher"

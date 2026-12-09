@@ -71,8 +71,9 @@ runs:
   Nextcloud.
 - `performance.yml`, for pull requests and `master`: the measurements
   that are steady on GitHub's runners (`just measure-ci`), uploaded to
-  Bencher by `performance-upload.yml`; `performance-closed.yml` archives a
-  closed pull request's branch there.
+  Bencher by `performance-upload.yml`; `performance-closed.yml` keeps a
+  closed pull request's number, and `performance-archive.yml` archives
+  its branch there ([0021](docs/decisions/0021-bencher-archive.md)).
 - `release.yml`, for tags `v*` and pull requests that change it: the
   version check, the tarballs of both architectures and the vendored
   crates (`just release-check`, `dist`, `dist-vendor`), then a draft
