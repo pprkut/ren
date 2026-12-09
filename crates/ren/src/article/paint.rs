@@ -12,8 +12,11 @@
 
 use std::sync::Arc;
 
-use anyrender::{Filter, Glyph, NormalizedCoord, Paint, PaintRef, PaintScene, RenderContext};
-use kurbo::{Affine, Rect, Shape, Stroke};
+use anyrender::{
+    AntiAliasing, BoxShadowKind, Filter, Glyph, MaskMode, NonUniformRoundedRect, NormalizedCoord,
+    Paint, PaintRef, PaintScene, RenderContext,
+};
+use kurbo::{Affine, Shape, Stroke, Vec2};
 use peniko::{BlendMode, Color, Fill, FontData, StyleRef};
 
 /// Blitz's selection colour.
@@ -49,6 +52,16 @@ impl<P: PaintScene> PaintScene for SelectionPainter<'_, P> {
         self.inner.push_clip_layer(fill, transform, clip);
     }
 
+    fn push_mask_layer(
+        &mut self,
+        fill: Fill,
+        mode: MaskMode,
+        transform: Affine,
+        clip: &impl Shape,
+    ) {
+        self.inner.push_mask_layer(fill, mode, transform, clip);
+    }
+
     fn pop_layer(&mut self) {
         self.inner.pop_layer();
     }
@@ -60,9 +73,16 @@ impl<P: PaintScene> PaintScene for SelectionPainter<'_, P> {
         brush: impl Into<PaintRef<'a>>,
         brush_transform: Option<Affine>,
         shape: &impl Shape,
+        anti_aliasing: AntiAliasing,
     ) {
-        self.inner
-            .stroke(style, transform, brush, brush_transform, shape);
+        self.inner.stroke(
+            style,
+            transform,
+            brush,
+            brush_transform,
+            shape,
+            anti_aliasing,
+        );
     }
 
     fn fill<'a>(
@@ -72,6 +92,7 @@ impl<P: PaintScene> PaintScene for SelectionPainter<'_, P> {
         brush: impl Into<PaintRef<'a>>,
         brush_transform: Option<Affine>,
         shape: &impl Shape,
+        anti_aliasing: AntiAliasing,
     ) {
         let brush = match brush.into() {
             Paint::Solid(color) if color.to_rgba8().to_u8_array() == BLITZ_SELECTION => {
@@ -79,8 +100,14 @@ impl<P: PaintScene> PaintScene for SelectionPainter<'_, P> {
             }
             brush => brush,
         };
-        self.inner
-            .fill(style, transform, brush, brush_transform, shape);
+        self.inner.fill(
+            style,
+            transform,
+            brush,
+            brush_transform,
+            shape,
+            anti_aliasing,
+        );
     }
 
     fn draw_glyphs<'a, 's: 'a>(
@@ -96,6 +123,7 @@ impl<P: PaintScene> PaintScene for SelectionPainter<'_, P> {
         transform: Affine,
         glyph_transform: Option<Affine>,
         glyphs: impl Iterator<Item = Glyph> + Clone,
+        anti_aliasing: AntiAliasing,
     ) {
         self.inner.draw_glyphs(
             font,
@@ -109,19 +137,22 @@ impl<P: PaintScene> PaintScene for SelectionPainter<'_, P> {
             transform,
             glyph_transform,
             glyphs,
+            anti_aliasing,
         );
     }
 
     fn draw_box_shadow(
         &mut self,
         transform: Affine,
-        rect: Rect,
-        brush: Color,
-        radius: f64,
+        box_shape: &NonUniformRoundedRect,
+        offset: Vec2,
+        spread: f64,
         std_dev: f64,
+        color: Color,
+        kind: BoxShadowKind,
     ) {
         self.inner
-            .draw_box_shadow(transform, rect, brush, radius, std_dev);
+            .draw_box_shadow(transform, box_shape, offset, spread, std_dev, color, kind);
     }
 }
 
@@ -130,6 +161,7 @@ mod tests {
     use super::*;
     use anyrender::Scene;
     use anyrender::recording::RenderCommand;
+    use kurbo::Rect;
 
     fn filled(color: Color) -> Option<Color> {
         let mut scene = Scene::new();
@@ -143,6 +175,7 @@ mod tests {
             color,
             None,
             &Rect::new(0.0, 0.0, 1.0, 1.0),
+            AntiAliasing::Enabled,
         );
         match scene.commands.first()? {
             RenderCommand::Fill(cmd) => match cmd.brush {
