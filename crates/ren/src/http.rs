@@ -10,6 +10,9 @@ use std::time::Duration;
 
 use crate::remote::USER_AGENT;
 
+// ring, not aws-lc-rs (0003): rustls 0.23.48 deprecates ring's provider
+// because it has no post-quantum key exchange, not for a flaw.
+#[allow(deprecated)]
 pub fn agent() -> ureq::Agent {
     use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
     let tls = TlsConfig::builder()
@@ -52,9 +55,10 @@ mod tests {
         });
         let agent = agent();
         let url = format!("{}/body", server.url());
-        assert_eq!(fetch(&agent, &url, 11), Ok(b"0123456789".to_vec()));
-        // ureq refuses a body of the limit's size already.
-        assert!(fetch(&agent, &url, 10).is_err());
+        // A body of the limit's size is accepted (since ureq 3.5.2), one
+        // byte more is refused.
+        assert_eq!(fetch(&agent, &url, 10), Ok(b"0123456789".to_vec()));
+        assert!(fetch(&agent, &url, 9).is_err());
         let err = fetch(&agent, &format!("{}/missing", server.url()), 10).unwrap_err();
         assert!(err.contains("404"), "{err}");
         // Sent as ren.
