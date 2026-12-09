@@ -461,7 +461,9 @@ impl Browser {
         blocking: Option<Blocking>,
     ) -> Self {
         // Servo's networking has rustls with two crypto providers, so one
-        // must be chosen.
+        // must be chosen: ring, as in ren (0005). rustls 0.23.48 deprecates
+        // it for having no post-quantum key exchange, not for a flaw.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let opts = Opts {
             // A crashing page ends its own tab, not the helper.

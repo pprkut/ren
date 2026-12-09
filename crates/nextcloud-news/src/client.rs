@@ -79,6 +79,9 @@ pub fn api_base(server: &str) -> String {
 
 /// An HTTP agent with the TLS setup and the timeouts of `config`. Server
 /// certificates are checked against the system's trust store.
+// ring, not aws-lc-rs (0003): rustls 0.23.48 deprecates ring's provider
+// because it has no post-quantum key exchange, not for a flaw.
+#[allow(deprecated)]
 pub(crate) fn agent(config: &Config) -> Agent {
     let tls = TlsConfig::builder()
         .provider(TlsProvider::Rustls)
