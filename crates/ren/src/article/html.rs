@@ -1226,21 +1226,28 @@ mod tests {
         assert!(text.ends_with("End"), "{text}");
     }
 
-    /// A view of 400×200 pixels with paragraphs of text filling more than
-    /// it; smaller than [`view`]'s, as it is painted often.
-    fn text_view() -> HtmlView {
-        let mut view = view(&paragraphs(), false);
+    /// A view of 400×200 pixels with boxes that change under the pointer:
+    /// their colour, or a blurred shadow. Not text, which needs system
+    /// fonts (CI has none). Smaller than [`view`]'s, as it is painted often.
+    fn boxes_view() -> HtmlView {
+        let boxes = "<div></div><div class=\"s\"></div>".repeat(5);
+        let mut view = view(
+            &format!(
+                "<style>div {{ height: 20px; margin: 0 40px 12px; background: #ddd }} \
+                 div:hover {{ background: #c33 }} \
+                 div.s:hover {{ box-shadow: 4px 6px 8px #000 }}</style>{boxes}"
+            ),
+            false,
+        );
         view.set_size(SMALL.0, SMALL.1, 1.0);
         view
     }
 
     const SMALL: (u32, u32) = (400, 200);
 
-    fn paragraphs() -> String {
-        "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod \
-         tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, \
-         <a href=\"https://example.org/\">quis nostrud</a> exercitation ullamco.</p>"
-            .repeat(6)
+    /// The top of the box `n` of [`boxes_view`], from 0.
+    fn box_y(n: usize) -> f32 {
+        n as f32 * 32.0 + 10.0
     }
 
     /// Two buffers taking turns, as in the window: each holds the frame
@@ -1280,63 +1287,57 @@ mod tests {
 
     #[test]
     fn repainting_changed_rows_paints_the_same_as_repainting_all() {
-        let (mut view, mut reference) = (text_view(), text_view());
+        let (mut view, mut reference) = (boxes_view(), boxes_view());
         let mut frames = Frames::new();
         frames.render(&mut view);
         frames.render(&mut view);
         let mods = Mods::default();
-        let mut steps = vec![
-            (PointerKind::Move, 30.0, 30.0),
-            (PointerKind::Down(Button::Left), 30.0, 30.0),
-        ];
-        // Down the view and back up, then over a link and away.
-        steps.extend((1..7).map(|i| {
-            (
-                PointerKind::Move,
-                100.0 + i as f32 * 40.0,
-                30.0 + i as f32 * 25.0,
-            )
-        }));
-        steps.extend((1..4).map(|i| (PointerKind::Move, 300.0, 180.0 - i as f32 * 40.0)));
-        steps.push((PointerKind::Up(Button::Left), 300.0, 60.0));
-        steps.extend((0..4).map(|i| (PointerKind::Move, 30.0 + i as f32 * 90.0, 50.0)));
+        // Down over the boxes and back up, out of them, then a drag.
+        let mut steps: Vec<_> = (0..6)
+            .chain((0..6).rev())
+            .map(|n| (PointerKind::Move, 100.0, box_y(n)))
+            .collect();
+        steps.extend([
+            (PointerKind::Move, 10.0, box_y(2)),
+            (PointerKind::Down(Button::Left), 100.0, box_y(1)),
+            (PointerKind::Move, 120.0, box_y(4)),
+            (PointerKind::Up(Button::Left), 120.0, box_y(4)),
+        ]);
+        let mut last = full_frame(&mut reference);
+        let mut changes = 0;
         for (i, (kind, x, y)) in steps.into_iter().enumerate() {
             view.pointer(kind, x, y, mods);
             reference.pointer(kind, x, y, mods);
+            let expected = full_frame(&mut reference);
             let frame = frames.render(&mut view);
-            assert!(
-                *frame == full_frame(&mut reference),
-                "step {i}: {kind:?} at {x}, {y}"
-            );
-            if matches!(kind, PointerKind::Up(_)) {
-                let text = view.doc.as_ref().unwrap().get_selected_text();
-                assert!(text.is_some_and(|text| text.len() > 100));
-            }
+            assert!(*frame == expected, "step {i}: {kind:?} at {x}, {y}");
+            changes += usize::from(expected != last);
+            last = expected;
         }
+        assert!(changes >= 10, "{changes}");
     }
 
     #[test]
     fn only_the_rows_that_changed_are_painted_again() {
-        let mut view = text_view();
+        let mut view = boxes_view();
         let mut frames = Frames::new();
         frames.render(&mut view);
         frames.render(&mut view);
         let mods = Mods::default();
-        view.pointer(PointerKind::Down(Button::Left), 20.0, 120.0, mods);
-        view.pointer(PointerKind::Move, 350.0, 140.0, mods);
+        view.pointer(PointerKind::Move, 100.0, box_y(4), mods);
         // The buffer next painted holds the first frame; its top row is
-        // far from the selection.
+        // far from the box.
         let row = (SMALL.0 * 4) as usize;
         frames.buffers[frames.next][..row].fill(0xab);
+        let before = frames.buffers[frames.next].clone();
         let frame = frames.render(&mut view);
         assert!(frame[..row].iter().all(|&b| b == 0xab));
-        assert!(frame[row..].iter().any(|&b| b != 0xab));
-        assert!(view.doc.as_ref().unwrap().get_selected_text().is_some());
+        assert!(*frame != before);
 
         // Without the frame before last, everything is painted.
         frames.buffers[frames.next][..row].fill(0xab);
         frames.painted[frames.next] = false;
-        view.pointer(PointerKind::Move, 350.0, 160.0, mods);
+        view.pointer(PointerKind::Move, 100.0, box_y(3), mods);
         let frame = frames.render(&mut view);
         assert!(frame[..row].iter().any(|&b| b != 0xab));
     }
