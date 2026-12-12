@@ -86,7 +86,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # unstable-winit-030: the screens and the window's position, to keep a
 # restored window on a screen (winit 0.30 is Slint's backend already).
-slint = { version = "1.18", default-features = false, features = ["std", "compat-1-18", "backend-winit", "system-tray", "unstable-winit-030"] }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-18", "backend-winit", "system-tray", "unstable-winit-030"] }
 # For the feeds' icons, images in articles and the tabs' filter lists;
 # the same TLS setup as nextcloud-news.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -108,10 +108,10 @@ x11rb = { version = "0.13", default-features = false, features = ["allow-unsafe-
 [dev-dependencies]
 # Slint's testing backend, for the UI flows (ui/flows.rs); its version
 # goes with Slint's.
-i-slint-backend-testing = "=1.18.1"
+i-slint-backend-testing = "=1.19.1"
 
 [build-dependencies]
-slint-build = "1.18"
+slint-build = "1.19"
 
 # Dependencies cargo-machete can't see being used.
 [package.metadata.cargo-machete]
