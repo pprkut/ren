@@ -394,11 +394,12 @@ impl ArticlePane {
 
         if html.view.needs_render() {
             let slot = html.next;
-            let mut buffer = match html.buffers[slot].take() {
-                Some(b) if b.width() == width && b.height() == height => b,
-                _ => slint::SharedPixelBuffer::new(width, height),
+            // The frames take turns: a buffer kept holds the one before last.
+            let (mut buffer, age) = match html.buffers[slot].take() {
+                Some(b) if b.width() == width && b.height() == height => (b, Some(2)),
+                _ => (slint::SharedPixelBuffer::new(width, height), None),
             };
-            let (layout, paint) = html.view.render(buffer.make_mut_bytes());
+            let (layout, paint) = html.view.render(buffer.make_mut_bytes(), age);
             window.set_article_image(slint::Image::from_rgba8_premultiplied(buffer.clone()));
             html.buffers[slot] = Some(buffer);
             html.next = 1 - slot;

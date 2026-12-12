@@ -8,11 +8,14 @@
 //!
 //! No UI toolkit types here; `ui` converts events and pixels.
 
+use std::collections::VecDeque;
+use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use anyrender::ImageRenderer;
+use anyrender::recording::RenderCommand;
 use anyrender_vello_cpu::{ImageCacheConfig, VelloCpuImageRenderer};
 use atomic_refcell::AtomicRefCell;
 use blitz_dom::{
@@ -31,6 +34,7 @@ use keyboard_types::{Code, Key, Location, Modifiers};
 
 use super::Rgb;
 use super::cache::ImageCache;
+use super::damage::{self, Damage};
 use super::document::CONTENT_WIDTH;
 use super::find::{self, Step};
 use super::images::{self, Limits};
@@ -480,29 +484,103 @@ fn text_blocks(doc: &HtmlDocument) -> Vec<(NodeId, usize)> {
     blocks
 }
 
-/// A renderer for a view of `width`×`height` pixels.
+/// Frames recorded for finding what changed (see [`damage`]): as many as
+/// the frame buffers the window takes turns with.
+const RECORDED_FRAMES: usize = 2;
+
+/// The renderer of a view, and the drawing commands of its last frames.
 ///
-/// Besides its buffers for the view's size, the renderer keeps copies of
-/// the images it painted and the outlines of the glyphs: those of glyphs
-/// unused for 64 frames are dropped, which can be many articles later.
-/// With many glyphs (CJK) that was tens of MiB, so each article gets a new
-/// renderer; outlining its glyphs again is cheap.
-fn new_renderer(width: u32, height: u32) -> VelloCpuImageRenderer {
-    VelloCpuImageRenderer::with_image_cache_config(
-        width,
-        height,
-        ImageCacheConfig {
-            max_bytes: IMAGE_CACHE_BYTES,
-            ..Default::default()
-        },
-    )
+/// Besides its buffers for the size it paints, the renderer keeps copies
+/// of the images it painted and the outlines of the glyphs: those of
+/// glyphs unused for 64 frames are dropped, which can be many articles
+/// later. With many glyphs (CJK) that was tens of MiB, so each article gets
+/// a new renderer; outlining its glyphs again is cheap.
+struct Renderer {
+    inner: VelloCpuImageRenderer,
+    /// The size `inner` paints: the view's, or the rows painted again.
+    target: (u32, u32),
+    /// The commands of the last frames painted, the last one first.
+    frames: VecDeque<anyrender::Scene>,
+}
+
+impl Renderer {
+    fn new(width: u32, height: u32) -> Self {
+        Self {
+            inner: VelloCpuImageRenderer::with_image_cache_config(
+                width,
+                height,
+                ImageCacheConfig {
+                    max_bytes: IMAGE_CACHE_BYTES,
+                    ..Default::default()
+                },
+            ),
+            target: (width, height),
+            frames: VecDeque::with_capacity(RECORDED_FRAMES),
+        }
+    }
+
+    /// Paints `width`×`height` pixels into `buffer` with `paint`.
+    fn paint(
+        &mut self,
+        width: u32,
+        height: u32,
+        buffer: &mut [u8],
+        paint: impl FnOnce(&mut <VelloCpuImageRenderer as ImageRenderer>::ScenePainter<'_>),
+    ) {
+        if self.target != (width, height) {
+            self.target = (width, height);
+            self.inner.resize(width, height);
+        }
+        // The renderer keeps the commands of earlier frames until reset; they
+        // would be painted again and may refer to images already freed.
+        self.inner.reset();
+        self.inner.render(paint, buffer);
+    }
+
+    /// Paints `rows` of `frame`, a view `width` pixels wide, into those
+    /// rows of `buffer`; only the commands that reach them.
+    fn paint_rows(
+        &mut self,
+        frame: &anyrender::Scene,
+        width: u32,
+        rows: Range<u32>,
+        buffer: &mut [u8],
+    ) {
+        let (top, bottom) = (f64::from(rows.start), f64::from(rows.end));
+        let reaching = anyrender::Scene {
+            tolerance: frame.tolerance,
+            commands: frame
+                .commands
+                .iter()
+                .filter(|command| {
+                    // Layers stay: what they clip may reach the rows.
+                    let drawing = !matches!(
+                        command,
+                        RenderCommand::PushLayer(_)
+                            | RenderCommand::PushClipLayer(_)
+                            | RenderCommand::PushMaskLayer(_)
+                            | RenderCommand::PopLayer
+                    );
+                    !drawing
+                        || damage::bounds(command)
+                            .is_some_and(|bounds| bounds.y1 > top && bounds.y0 < bottom)
+                })
+                .cloned()
+                .collect(),
+        };
+        let stride = width as usize * 4;
+        let pixels = &mut buffer[rows.start as usize * stride..rows.end as usize * stride];
+        self.paint(width, rows.end - rows.start, pixels, |scene| {
+            reaching.replay(scene, kurbo::Affine::translate((0.0, -top)));
+        });
+    }
 }
 
 /// An article rendered by Blitz.
 pub struct HtmlView {
     doc: Option<HtmlDocument>,
     /// Made for the view's size by the next [`Self::render`] when `None`.
-    renderer: Option<VelloCpuImageRenderer>,
+    renderer: Option<Renderer>,
     /// Size in physical pixels.
     size: (u32, u32),
     scale: f32,
@@ -659,7 +737,7 @@ impl HtmlView {
             .scale
             .store(scale.to_bits(), Ordering::Relaxed);
         if let Some(renderer) = &mut self.renderer {
-            renderer.resize(size.0, size.1);
+            renderer.frames.clear();
         }
         let viewport = self.viewport();
         if let Some(doc) = &mut self.doc {
@@ -687,14 +765,19 @@ impl HtmlView {
     }
 
     /// Lays out and paints the document into `buffer`: RGBA, premultiplied
-    /// alpha, `size()` pixels. Returns the time spent on styling and layout,
-    /// and on painting.
-    pub fn render(&mut self, buffer: &mut [u8]) -> (Duration, Duration) {
+    /// alpha, `size()` pixels. `age` is how many renders ago this view last
+    /// painted `buffer` (1: the last one), if it did: then only the rows
+    /// that changed since are painted again. Returns the time spent on
+    /// styling and layout, and on painting.
+    pub fn render(&mut self, buffer: &mut [u8], age: Option<usize>) -> (Duration, Duration) {
         self.shell.redraw.store(false, Ordering::Release);
         let (width, height) = self.size;
         let scale = f64::from(self.scale);
         let Some(doc) = &mut self.doc else {
             buffer.fill(0);
+            if let Some(renderer) = &mut self.renderer {
+                renderer.frames.clear();
+            }
             return Default::default();
         };
         let started = Instant::now();
@@ -703,21 +786,35 @@ impl HtmlView {
         let resolved = started.elapsed();
         let renderer = self
             .renderer
-            .get_or_insert_with(|| new_renderer(width, height));
-        // The renderer keeps the commands of earlier frames until reset; they
-        // would be painted again and may refer to images already freed.
-        renderer.reset();
+            .get_or_insert_with(|| Renderer::new(width, height));
         let selection = self.selection;
-        renderer.render(
-            |scene| {
+        let mut frame = anyrender::Scene::new();
+        let mut painter = SelectionPainter {
+            inner: &mut frame,
+            selection,
+        };
+        blitz_paint::paint_scene(&mut painter, doc, scale, width, height, 0, 0);
+        let changed = age
+            .and_then(|age| renderer.frames.get(age.checked_sub(1)?))
+            .map_or(Damage::All, |old| {
+                damage::damage(&old.commands, &frame.commands, height)
+            });
+        match changed {
+            Damage::None => {}
+            // Replaying most of the recording is slower than painting it all.
+            Damage::Rows(rows) if (rows.end - rows.start) * 4 <= height * 3 => {
+                renderer.paint_rows(&frame, width, rows, buffer);
+            }
+            Damage::Rows(_) | Damage::All => renderer.paint(width, height, buffer, |scene| {
                 let mut painter = SelectionPainter {
                     inner: scene,
                     selection,
                 };
                 blitz_paint::paint_scene(&mut painter, doc, scale, width, height, 0, 0);
-            },
-            buffer,
-        );
+            }),
+        }
+        renderer.frames.truncate(RECORDED_FRAMES - 1);
+        renderer.frames.push_front(frame);
         (resolved, started.elapsed() - resolved)
     }
 
@@ -1091,7 +1188,7 @@ mod tests {
 
     fn render(view: &mut HtmlView) {
         let mut buffer = vec![0; (WIDTH * HEIGHT * 4) as usize];
-        view.render(&mut buffer);
+        view.render(&mut buffer, None);
     }
 
     fn click(view: &mut HtmlView, x: f32, y: f32) {
@@ -1127,6 +1224,121 @@ mod tests {
         assert!(text.starts_with("Title"), "{text}");
         assert!(text.contains("Para"), "{text}");
         assert!(text.ends_with("End"), "{text}");
+    }
+
+    /// A view of 400×200 pixels with paragraphs of text filling more than
+    /// it; smaller than [`view`]'s, as it is painted often.
+    fn text_view() -> HtmlView {
+        let mut view = view(&paragraphs(), false);
+        view.set_size(SMALL.0, SMALL.1, 1.0);
+        view
+    }
+
+    const SMALL: (u32, u32) = (400, 200);
+
+    fn paragraphs() -> String {
+        "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod \
+         tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, \
+         <a href=\"https://example.org/\">quis nostrud</a> exercitation ullamco.</p>"
+            .repeat(6)
+    }
+
+    /// Two buffers taking turns, as in the window: each holds the frame
+    /// before last.
+    struct Frames {
+        buffers: [Vec<u8>; 2],
+        next: usize,
+        painted: [bool; 2],
+    }
+
+    impl Frames {
+        fn new() -> Self {
+            let size = (SMALL.0 * SMALL.1 * 4) as usize;
+            Self {
+                buffers: [vec![0; size], vec![0; size]],
+                next: 0,
+                painted: [false; 2],
+            }
+        }
+
+        /// Renders into the next buffer and returns it.
+        fn render(&mut self, view: &mut HtmlView) -> &mut Vec<u8> {
+            let slot = self.next;
+            self.next = 1 - slot;
+            let age = self.painted[slot].then_some(2);
+            self.painted[slot] = true;
+            view.render(&mut self.buffers[slot], age);
+            &mut self.buffers[slot]
+        }
+    }
+
+    fn full_frame(view: &mut HtmlView) -> Vec<u8> {
+        let mut buffer = vec![0; (SMALL.0 * SMALL.1 * 4) as usize];
+        view.render(&mut buffer, None);
+        buffer
+    }
+
+    #[test]
+    fn repainting_changed_rows_paints_the_same_as_repainting_all() {
+        let (mut view, mut reference) = (text_view(), text_view());
+        let mut frames = Frames::new();
+        frames.render(&mut view);
+        frames.render(&mut view);
+        let mods = Mods::default();
+        let mut steps = vec![
+            (PointerKind::Move, 30.0, 30.0),
+            (PointerKind::Down(Button::Left), 30.0, 30.0),
+        ];
+        // Down the view and back up, then over a link and away.
+        steps.extend((1..7).map(|i| {
+            (
+                PointerKind::Move,
+                100.0 + i as f32 * 40.0,
+                30.0 + i as f32 * 25.0,
+            )
+        }));
+        steps.extend((1..4).map(|i| (PointerKind::Move, 300.0, 180.0 - i as f32 * 40.0)));
+        steps.push((PointerKind::Up(Button::Left), 300.0, 60.0));
+        steps.extend((0..4).map(|i| (PointerKind::Move, 30.0 + i as f32 * 90.0, 50.0)));
+        for (i, (kind, x, y)) in steps.into_iter().enumerate() {
+            view.pointer(kind, x, y, mods);
+            reference.pointer(kind, x, y, mods);
+            let frame = frames.render(&mut view);
+            assert!(
+                *frame == full_frame(&mut reference),
+                "step {i}: {kind:?} at {x}, {y}"
+            );
+            if matches!(kind, PointerKind::Up(_)) {
+                let text = view.doc.as_ref().unwrap().get_selected_text();
+                assert!(text.is_some_and(|text| text.len() > 100));
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_rows_that_changed_are_painted_again() {
+        let mut view = text_view();
+        let mut frames = Frames::new();
+        frames.render(&mut view);
+        frames.render(&mut view);
+        let mods = Mods::default();
+        view.pointer(PointerKind::Down(Button::Left), 20.0, 120.0, mods);
+        view.pointer(PointerKind::Move, 350.0, 140.0, mods);
+        // The buffer next painted holds the first frame; its top row is
+        // far from the selection.
+        let row = (SMALL.0 * 4) as usize;
+        frames.buffers[frames.next][..row].fill(0xab);
+        let frame = frames.render(&mut view);
+        assert!(frame[..row].iter().all(|&b| b == 0xab));
+        assert!(frame[row..].iter().any(|&b| b != 0xab));
+        assert!(view.doc.as_ref().unwrap().get_selected_text().is_some());
+
+        // Without the frame before last, everything is painted.
+        frames.buffers[frames.next][..row].fill(0xab);
+        frames.painted[frames.next] = false;
+        view.pointer(PointerKind::Move, 350.0, 160.0, mods);
+        let frame = frames.render(&mut view);
+        assert!(frame[..row].iter().any(|&b| b != 0xab));
     }
 
     #[test]

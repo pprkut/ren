@@ -29,7 +29,7 @@ GPU stack or another heavy dependency needs a reason.
 | Concern          | Choice | Decision |
 |------------------|--------|----------|
 | UI toolkit       | **Slint**, with its software renderer by default; its own tree, table, splitter and tool bar components | [0001](decisions/0001-ui-toolkit.md), [0002](decisions/0002-ui-capabilities.md), [0016](decisions/0016-performance.md) |
-| Article view     | **Blitz** (`blitz-dom`, `blitz-html`, `blitz-paint`), painted on the CPU (`anyrender_vello_cpu`) into a Slint image | [0004](decisions/0004-article-view.md), [0010](decisions/0010-articles.md) |
+| Article view     | **Blitz** (`blitz-dom`, `blitz-html`, `blitz-paint`), painted on the CPU (`anyrender_vello_cpu`) into a Slint image, only the rows that changed | [0004](decisions/0004-article-view.md), [0010](decisions/0010-articles.md), [0022](decisions/0022-article-repaint.md) |
 | Web pages        | **Servo**, in a helper program of its own (`ren-servo`), started with the first tab | [0005](decisions/0005-web-tabs.md), [0011](decisions/0011-tabs.md) |
 | Content blocking | **adblock** (Brave's adblock-rust) in the helper: network rules of EasyList, EasyPrivacy and uBlock's lists | [0012](decisions/0012-content-blocking.md) |
 | HTTP             | **ureq 3**, blocking, with rustls | [0003](decisions/0003-nextcloud-client.md) |

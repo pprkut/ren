@@ -6,6 +6,8 @@
 
 #[cfg_attr(not(feature = "html-view"), allow(dead_code))]
 pub mod cache;
+#[cfg(feature = "html-view")]
+mod damage;
 #[cfg_attr(not(feature = "html-view"), allow(dead_code))]
 mod document;
 #[cfg_attr(not(feature = "html-view"), allow(dead_code))]

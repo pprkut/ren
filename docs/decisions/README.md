@@ -39,6 +39,7 @@ it.
 | — | [0019 — CI](0019-ci.md) | The workflows and checks; performance tracking with Bencher |
 | — | [0020 — Release binaries](0020-release-binaries.md) | Tarballs for x86_64 and aarch64 from tags, built on Ubuntu 22.04; draft releases |
 | — | [0021 — Archiving in Bencher](0021-bencher-archive.md) | Closed pull requests' branches archived through `pull_request` and `workflow_run`, not `pull_request_target` |
+| — | [0022 — Article repaint](0022-article-repaint.md) | The article view paints only the rows whose drawing commands changed since the frame its buffer holds |
 
 New records take the next number; see "Changes" in
 [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
