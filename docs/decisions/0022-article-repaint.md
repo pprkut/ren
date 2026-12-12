@@ -82,6 +82,35 @@ bounds.
   for the same input, byte for byte, as the pointer moves over boxes
   whose colour or blurred shadow changes on hover. It uses boxes, not
   text, because CI has no system fonts.
-- Slint still draws the whole image into the window for every frame,
-  which isn't measured here; if that turns out to be the next bottleneck,
-  it is a question of its own.
+
+## Frames paced to the window's (2026-12-12)
+
+On the laptop the selection no longer lagged, but ren still used 90 % of
+a core while dragging, also with Slint 1.19. Profiled with `perf` under
+Xvfb (3900×2050 at scale 2, the article view 2570×1835, 125 pointer
+moves a second), ren painted 495 frames in 7.3 s, and 162 of them
+copied the whole frame buffer first (27 % of ren's CPU, in Slint's
+`SharedVector`). The window takes turns with two buffers so that the
+one painted into is free, but Slint holds the frame it drew last until
+it draws again: when two frames come before that, the second goes into
+a buffer Slint still holds, and `make_mut_bytes` copies it. Pointer moves
+came faster than Slint drew the window.
+
+So a frame waits until the window has been drawn since the last one.
+The software renderer reports no frames (Slint's rendering notifier),
+but winit's `RedrawRequested` comes right before Slint draws, through
+the window's event filter (one per window, shared with the window's
+position, `geometry::on_window_events`). Pacing starts with the first
+one reported: Qt's backend and the tests' report none, and their frames
+don't wait.
+
+| The same drag | Frames | Copied | ren's CPU |
+|---|---|---|---|
+| Before | 495 | 162 | 77 % |
+| Paced | 417 | 0 | 63 % |
+
+What remains is almost all Slint's drawing of the window, for the whole
+article pane on every frame: the image (42 % of ren's CPU), the
+background under it (24 %) and the rectangles (19 %). Painting the
+article and Blitz's styling and layout are about 2 %. Slint redraws the
+whole image because it is one image; that is a question of its own.

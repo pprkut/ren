@@ -77,14 +77,19 @@ fn screens(window: &winit::window::Window) -> Vec<Rect> {
 }
 
 /// Calls `moved` when the window was moved or resized (by the user or the
-/// window manager). Once the window exists.
-pub fn on_moved(window: &slint::Window, moved: impl Fn() + 'static) {
+/// window manager), and `drawing` right before Slint draws it. Once the
+/// window exists. Slint keeps one filter of winit's events per window, so
+/// all of ren's go here.
+pub fn on_window_events(
+    window: &slint::Window,
+    moved: impl Fn() + 'static,
+    drawing: impl Fn() + 'static,
+) {
     window.on_winit_window_event(move |_, event| {
-        if matches!(
-            event,
-            winit::event::WindowEvent::Moved(_) | winit::event::WindowEvent::Resized(_)
-        ) {
-            moved();
+        match event {
+            winit::event::WindowEvent::Moved(_) | winit::event::WindowEvent::Resized(_) => moved(),
+            winit::event::WindowEvent::RedrawRequested => drawing(),
+            _ => {}
         }
         EventResult::Propagate
     });

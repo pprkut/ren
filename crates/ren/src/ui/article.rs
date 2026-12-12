@@ -4,6 +4,8 @@
 //! The article pane: plain text in Slint, or (with `html-view`) the
 //! article rendered by Blitz into an image, with input forwarded to it.
 
+#[cfg(feature = "html-view")]
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
 #[cfg(feature = "html-view")]
@@ -48,6 +50,9 @@ pub struct ArticlePane {
     /// Called with the URL of a clicked link.
     #[cfg(feature = "html-view")]
     on_link: Box<dyn Fn(&str)>,
+    /// Whether the window was drawn since the HTML view's last frame.
+    #[cfg(feature = "html-view")]
+    pacing: Rc<Pacing>,
 }
 
 #[cfg(feature = "html-view")]
@@ -110,6 +115,81 @@ impl HtmlPane {
     }
 }
 
+/// Paces the HTML view's frames to the window's. The window takes turns
+/// with two frame buffers, but Slint holds the frame it drew last until it
+/// draws again: a second frame painted before that would go into a buffer
+/// Slint still holds, which costs a copy of it, for a frame never shown.
+/// Pointer moves come faster than the software renderer draws a large
+/// window, so frames wait for the window to be drawn. Only once that is
+/// reported: backends other than winit's (Qt's, the tests') don't.
+#[cfg(feature = "html-view")]
+struct Pacing {
+    /// Drawing the window is reported.
+    active: Cell<bool>,
+    /// The window was drawn since the last frame.
+    drawn: Cell<bool>,
+    /// A frame waits for that.
+    waiting: Cell<bool>,
+}
+
+#[cfg(feature = "html-view")]
+impl Pacing {
+    fn new() -> Self {
+        Self {
+            active: Cell::new(false),
+            drawn: Cell::new(true),
+            waiting: Cell::new(false),
+        }
+    }
+
+    /// Whether a frame may be painted now; if not, it waits for the window
+    /// to be drawn.
+    fn may_paint(&self) -> bool {
+        let waits = self.active.get() && !self.drawn.get();
+        if waits {
+            self.waiting.set(true);
+        }
+        !waits
+    }
+
+    fn painted(&self) {
+        self.drawn.set(false);
+    }
+
+    /// The window is about to be drawn. Returns whether a frame waited.
+    fn drawing(&self) -> bool {
+        self.active.set(true);
+        self.drawn.set(true);
+        self.waiting.replace(false)
+    }
+}
+
+/// To be called before the window is drawn (`geometry::on_window_events`):
+/// lets the next frame of the HTML view be painted.
+pub fn on_window_drawn(pane: &Rc<RefCell<ArticlePane>>) -> impl Fn() + 'static {
+    #[cfg(feature = "html-view")]
+    {
+        let pane = pane.borrow();
+        let (pacing, window) = (pane.pacing.clone(), pane.window.clone());
+        move || {
+            if pacing.drawing() {
+                // After this drawing.
+                let window = window.clone();
+                slint::Timer::single_shot(Duration::ZERO, move || {
+                    if let Some(window) = window.upgrade() {
+                        window.invoke_article_render();
+                    }
+                });
+            }
+        }
+    }
+    #[cfg(not(feature = "html-view"))]
+    {
+        let _ = pane;
+        || {}
+    }
+}
+
 impl ArticlePane {
     /// `html` selects the Blitz view (ignored without `html-view`).
     pub fn new(
@@ -136,6 +216,8 @@ impl ArticlePane {
             html: None,
             #[cfg(feature = "html-view")]
             on_link: Box::new(on_link),
+            #[cfg(feature = "html-view")]
+            pacing: Rc::new(Pacing::new()),
         }));
         #[cfg(feature = "html-view")]
         connect(window, &pane);
@@ -392,7 +474,8 @@ impl ArticlePane {
         }
         let (width, height) = set_view_size(&window, &mut html.view);
 
-        if html.view.needs_render() {
+        if html.view.needs_render() && self.pacing.may_paint() {
+            self.pacing.painted();
             let slot = html.next;
             // The frames take turns: a buffer kept holds the one before last.
             let (mut buffer, age) = match html.buffers[slot].take() {
@@ -664,4 +747,33 @@ fn connect(window: &MainWindow, pane: &Rc<RefCell<ArticlePane>>) {
             .map(|pane| pane.borrow().link_at(x, y))
             .unwrap_or_default()
     });
+}
+
+#[cfg(all(test, feature = "html-view"))]
+mod tests {
+    use super::Pacing;
+
+    #[test]
+    fn frames_wait_for_the_window_to_be_drawn() {
+        let pacing = Pacing::new();
+        // Until drawing is reported, frames don't wait.
+        assert!(pacing.may_paint());
+        pacing.painted();
+        assert!(pacing.may_paint());
+        pacing.painted();
+        assert!(!pacing.drawing());
+
+        // Then one frame per drawing.
+        assert!(pacing.may_paint());
+        pacing.painted();
+        assert!(!pacing.may_paint());
+        assert!(!pacing.may_paint());
+        // The frame that waited is painted after the drawing.
+        assert!(pacing.drawing());
+        assert!(pacing.may_paint());
+        pacing.painted();
+        // A drawing without a waiting frame lets the next one through.
+        assert!(!pacing.drawing());
+        assert!(pacing.may_paint());
+    }
 }
