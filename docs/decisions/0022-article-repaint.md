@@ -79,8 +79,9 @@ bounds.
   size of those rows; the next full frame makes them for the view's size
   again.
 - A test compares each frame painted by rows with the whole view painted
-  for the same input, byte for byte, through a drag, a release and hover
-  moves.
+  for the same input, byte for byte, as the pointer moves over boxes
+  whose colour or blurred shadow changes on hover. It uses boxes, not
+  text, because CI has no system fonts.
 - Slint still draws the whole image into the window for every frame,
   which isn't measured here; if that turns out to be the next bottleneck,
   it is a question of its own.
