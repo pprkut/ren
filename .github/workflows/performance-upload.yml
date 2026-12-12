@@ -111,10 +111,12 @@ jobs:
 
       # master's thresholds, which pull requests take over: a share above
       # the mean of master's last 64 results. Anonymous memory is steady
-      # within a few KiB under Xvfb, RSS within about a MiB (file pages),
-      # the binary's size exact. The two steps after the window is shown
-      # again with a page vary by up to a MiB on about 5 MiB
-      # (anonymous-memory-unsteady).
+      # within a few KiB under Xvfb, RSS within about a MiB (file pages).
+      # The two steps after the window is shown again with a page vary by
+      # up to a MiB on about 5 MiB (anonymous-memory-unsteady). The
+      # binary's size is exact, so it is compared with master's last
+      # result alone: an accepted growth stops alerting with the next push
+      # to master, not dozens of pushes later.
       - name: Upload master's results
         if: >-
           github.event.workflow_run.event == 'push'
@@ -142,7 +144,7 @@ jobs:
               --threshold-upper-boundary 0.05 \
               --threshold-measure file-size \
               --threshold-test percentage \
-              --threshold-max-sample-size 64 \
+              --threshold-max-sample-size 1 \
               --threshold-upper-boundary 0.01 \
               --thresholds-reset \
               --adapter json \
