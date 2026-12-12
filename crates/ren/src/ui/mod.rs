@@ -2101,11 +2101,15 @@ fn run_window(
     window.show()?;
     geometry::place(window.as_weak(), app.saved.borrow().state().window.clone());
     let weak = Rc::downgrade(&app);
-    geometry::on_moved(window.window(), move || {
-        if let Some(app) = weak.upgrade() {
-            app.window_moved();
-        }
-    });
+    geometry::on_window_events(
+        window.window(),
+        move || {
+            if let Some(app) = weak.upgrade() {
+                app.window_moved();
+            }
+        },
+        article::on_window_drawn(&app.article),
+    );
     // Until quit: the window may be hidden in the tray.
     let result = slint::run_event_loop_until_quit();
     // A start from now on opens a new window.
