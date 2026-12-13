@@ -143,6 +143,26 @@ jobs:
             crates/ren-servo -> ../../target
       - run: just msrv
 
+  # The vendored crates of a release (`just vendor`), checked without a
+  # build: the crates whose build scripts run `cargo metadata` must
+  # resolve offline from vendor/ (#91). Only downloads, no cache.
+  vendor:
+    name: Check the vendored crates
+    if: github.event_name != 'schedule' || !github.event.repository.fork
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-rust
+        with:
+          system-libraries: false
+          cache: false
+      - run: just vendor
+      - run: just vendor-check
+
   # Login, syncs and log out against Nextcloud with the News app in a
   # container (scripts/test-nextcloud.sh): the release on the desktop's
   # server and the newest.

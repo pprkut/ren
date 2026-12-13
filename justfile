@@ -241,6 +241,22 @@ build-vendored file="vendor.tar.xz": (vendor-extract file)
     cargo build --frozen --release
     cd crates/ren-servo && cargo build --frozen --release
 
+# Check vendor.tar.xz (or a release's) without building: the vendored crates whose build scripts run `cargo metadata` must resolve offline
+vendor-check file="vendor.tar.xz": (vendor-extract file)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo metadata --frozen --format-version 1 > /dev/null
+    (cd crates/ren-servo && cargo metadata --frozen --format-version 1 > /dev/null)
+    count=0
+    for build in vendor/*/build.rs; do
+        grep -q 'cbindgen::generate' "$build" || continue
+        crate=$(dirname "$build")
+        (cd "$crate" && cargo metadata --offline --format-version 1 > /dev/null) \
+            || { echo "$crate: cargo metadata fails offline" >&2; exit 1; }
+        count=$((count + 1))
+    done
+    echo "$count crates with cbindgen resolve offline"
+
 # Remove what vendor and vendor-extract made
 clean-vendor:
     rm -rf .cargo vendor vendor.tar.xz
