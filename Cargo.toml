@@ -4,8 +4,10 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-# Servo's helper, a workspace of its own (see its Cargo.toml).
-exclude = ["crates/ren-servo"]
+# Servo's helper, a workspace of its own (see its Cargo.toml), and the
+# vendored crates (`just vendor`): cargo would take a vendored crate for
+# an unlisted member when a build script runs `cargo metadata` on it.
+exclude = ["crates/ren-servo", "vendor"]
 
 [workspace.package]
 version = "0.1.0"
