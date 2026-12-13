@@ -6,7 +6,9 @@ name = "ren-tabs"
 description = "Web page tabs of ren: the protocol between the window and its Servo helper"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+# Shared with Servo's helper, which builds with an older Rust than the
+# window (Slint 1.19 needs 1.95).
+rust-version = "1.92"
 license.workspace = true
 
 [dependencies]
