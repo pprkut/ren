@@ -135,6 +135,28 @@ sets its target directory, and cargo merges the parent's. 141 MiB
 Checked: both workspaces resolve from it with an empty cargo home, and
 a crate builds.
 
+### The helper from the vendored crates (2026-12-13)
+
+Packaging 0.1.0 for Slackware found that the helper didn't build from
+it (#91). Five of SpiderMonkey's glue crates (`mozjs_*_glue`,
+`mozjs_unicode_bidi_ffi`) generate their bindings with cbindgen, whose
+build script runs `cargo metadata` on the vendored crate:
+
+- `vendor/` was inside ren's workspace (`members = ["crates/*"]`), so
+  cargo took the crate for an unlisted member and refused. The workspace
+  now excludes `vendor`.
+- Their own `Cargo.lock` pins newer `icu_*` crates than the helper's
+  lock file, which aren't vendored. `just vendor` removes those lock
+  files (and their entries in `.cargo-checksum.json`), so the crates
+  resolve to the vendored versions.
+
+With both, the helper builds from the vendored crates with
+`MOZJS_FROM_SOURCE=1` on Slackware -current: 34 minutes on 2 cores,
+5.2 GB of memory and 9.2 GB of disk at most. `just vendor-check` runs
+those crates' `cargo metadata` offline instead of building them, in a
+few minutes. Full Tests run it on `just vendor`'s output and the release
+on its tarball.
+
 ## On the desktop
 
 Not checked there yet; worth a look before the release:
@@ -151,6 +173,7 @@ Not checked there yet; worth a look before the release:
 
 - Building the helper offline from `vendor.tar.xz`: SpiderMonkey's build
   from source (`MOZJS_FROM_SOURCE=1`) needs clang, libclang, Python 3
-  and a C++ compiler, and several GB of disk; not tried yet.
+  and a C++ compiler, and several GB of disk. Done on Slackware after
+  0.1.0, with the fixes of "The helper from the vendored crates".
 - The AppStream release needs the date of the release; the
   screenshot's URL works once `data/` is on master.
