@@ -216,6 +216,18 @@ vendor:
     cargo vendor --locked --versioned-dirs --sync crates/ren-servo/Cargo.toml "$work/vendor" \
         | head -n -1 > "$work/.cargo/config.toml"
     echo 'directory = "vendor"' >> "$work/.cargo/config.toml"
+    # SpiderMonkey's glue crates generate their bindings with cbindgen,
+    # which runs `cargo metadata` on the crate. Their own Cargo.lock pins
+    # versions that the helper's lock file doesn't, so they aren't
+    # vendored: without it, the crate resolves to the vendored ones.
+    for build in "$work"/vendor/*/build.rs; do
+        grep -q 'cbindgen::generate' "$build" || continue
+        crate=$(dirname "$build")
+        [[ -f "$crate/Cargo.lock" ]] || continue
+        rm "$crate/Cargo.lock"
+        jq -c 'del(.files["Cargo.lock"])' "$crate/.cargo-checksum.json" > "$crate/.cargo-checksum.json.new"
+        mv "$crate/.cargo-checksum.json.new" "$crate/.cargo-checksum.json"
+    done
     tar -C "$work" -cf - .cargo vendor | xz -T0 > vendor.tar.xz
     ls -l vendor.tar.xz
 
