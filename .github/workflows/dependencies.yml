@@ -97,5 +97,5 @@ jobs:
         with:
           system-libraries: false
           cache: false
-          tools: just,cargo-about@0.9.2
+          tools: just,cargo-about@0.9.3
       - run: just notices --check
