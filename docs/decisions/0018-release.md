@@ -76,7 +76,8 @@ the binary and in About Ren's memory. So the merge stays, in jq.
 - **Offline**, so the result depends only on the lock files: cargo-about
   fetches licence files missing from crates from their repositories
   otherwise, which may change or fail. A crate without its file gets the
-  licence's standard text.
+  licence's standard text, unless `notices.sh` lists its own (see "The
+  crates' own texts").
 - **Not the crates only tests and build scripts use**
   (`ignore-dev-dependencies`, `ignore-build-dependencies`): they aren't
   in the binaries. 790 crates remain, under 174 distinct texts (90 MIT,
@@ -90,13 +91,51 @@ the binary and in About Ren's memory. So the merge stays, in jq.
   of its own third-party parts). zlib comes from the libz-sys crate and
   is listed with the crates.
 - **CI** checks that the file matches (`scripts/notices.sh --check`, a
-  job of its own, with cargo-about 0.9.2: another version may word it
-  differently).
+  job of its own, with cargo-about 0.9.3 since 2026-12-16: another
+  version may word it differently).
 
 The file is 740 KiB, in the binary (About Ren's licences page, M8b) and
 installed as documentation. The page costs 1.8 MiB while it's shown (0.5
 with M8b's placeholder), given back when it closes (`--measure-settings`
 in the container).
+
+### The crates' own texts (2026-12-16)
+
+cargo-about 0.9.3 changed the notices: its newer SPDX licence list has
+ISC's standard text with `<year> <owner>` in place of the Internet
+Systems Consortium's copyright. That showed what 0.9.2 had hidden: where
+cargo-about finds no text for a crate's licence, it takes the standard
+one, and says so only in its debug log (cargo-about #334). For MIT, BSD,
+ISC and the Unicode licence, that text has a placeholder or someone
+else's name where the crate's copyright belongs: aws-lc-rs and
+aws-lc-sys (ISC, BSD-3-Clause), a dozen crates without a licence file
+(taffy, skia, wuff, nom-language, …) and some whose file cargo-about
+doesn't read. ring's workaround in cargo-about no longer fits its
+`LICENSE` (#316), so ring was listed 18 times, with the ISC headers of
+its source files. wayland-protocols-plasma brings REUSE's MIT template
+from KDE's protocols.
+
+`scripts/notices.sh` now lists those crates, each with its version, the
+licences and the files with its own text: in the crate (with lines of a
+file where it has several licences), or in `notices/crates/` from the
+crate's repository at the version's commit, where the crate doesn't
+include it (seahash's and void's repositories had none at those
+versions: the texts added later). The text replaces every one
+cargo-about found for those licences of the crate. Apache-2.0, MPL-2.0
+and the GPL's standard texts are left: they have no copyright line.
+
+`notices.sh` reads cargo-about's debug log and fails, with the list, if
+a crate falls back to the standard text of one of those licences
+without being listed, if a text has a template's placeholders (not the
+GPL's appendix), if a workaround fails (the configuration has none now:
+rustls' fetched from its repository, which the offline run can't), or
+if a listed crate version isn't in the lock files any more. So an
+update that brings one shows in CI's `notices --check`. Since the
+texts have SPDX tags of their own (aws-lc's), `REUSE.toml` annotates the
+file instead of its header (`precedence = "override"`).
+
+cargo-about 0.9.2 and 0.9.3 write the same file with the list, so CI
+moved to 0.9.3, the version on the desktop.
 
 ## The install layout
 
