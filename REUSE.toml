@@ -60,6 +60,76 @@ path = "notices/icu-78.txt"
 SPDX-FileCopyrightText = "Copyright 2016-2025 Unicode, Inc."
 SPDX-License-Identifier = "Unicode-3.0"
 
+# The third-party notices: the licence texts in them have SPDX tags of
+# their own (aws-lc's), which aren't this file's.
+[[annotations]]
+path = "THIRD-PARTY-NOTICES.html"
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The licence texts of crates that don't include them, from their
+# repositories, for the third-party notices (scripts/notices.sh).
+[[annotations]]
+path = "notices/crates/icu4x.txt"
+SPDX-FileCopyrightText = "Copyright 2020-2024 Unicode, Inc."
+SPDX-License-Identifier = "Unicode-3.0"
+
+[[annotations]]
+path = "notices/crates/nom.txt"
+SPDX-FileCopyrightText = "Copyright 2014-2019 Geoffroy Couprie"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "notices/crates/ply.txt"
+SPDX-FileCopyrightText = "Copyright 2001-2017 David M. Beazley (Dabeaz LLC)"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = "notices/crates/qmetaobject-rs.txt"
+SPDX-FileCopyrightText = "Copyright 2019 Olivier Goffart <ogoffart@woboq.com>"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "notices/crates/rust-alloc-no-stdlib.txt"
+SPDX-FileCopyrightText = "Copyright 2016 Dropbox, Inc."
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = "notices/crates/rust-skia.txt"
+SPDX-FileCopyrightText = [
+    "Copyright 2019 LongYinan & Armin Sander",
+    "Copyright 2019 rust-skia Contributors",
+]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "notices/crates/rust-void.txt"
+SPDX-FileCopyrightText = "Copyright 2015 The rust-void Developers"
+SPDX-License-Identifier = "MIT"
+
+# Without a copyright line upstream: the crate's authors.
+[[annotations]]
+path = "notices/crates/seahash.txt"
+SPDX-FileCopyrightText = "seahash's authors: ticki, Tom Almeida"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "notices/crates/taffy.txt"
+SPDX-FileCopyrightText = [
+    "Copyright 2018 Visly Inc.",
+    "Copyright 2026 Taffy Authors",
+]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "notices/crates/wuff.txt"
+SPDX-FileCopyrightText = [
+    "Copyright 2013-2017 the WOFF2 Authors",
+    "Copyright 2025 Nico Burns",
+]
+SPDX-License-Identifier = "MIT"
+
 # The logo's PNGs for the icon theme, rendered by `just icons`.
 [[annotations]]
 path = "data/icons/**"

@@ -29,8 +29,9 @@ targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 # scripts use.
 ignore-dev-dependencies = true
 ignore-build-dependencies = true
-# Crates whose licence files cargo-about knows to need help with.
-workarounds = ["ring", "rustls"]
+# No workarounds: ring's no longer fits its LICENSE, and rustls' fetches
+# from its repository, which the offline run can't. Crates whose own
+# texts cargo-about doesn't find are listed in scripts/notices.sh.
 
 # The exceptions of deny.toml.
 [webpki-roots]
