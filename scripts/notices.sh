@@ -12,7 +12,7 @@
 #     scripts/notices.sh [--check]
 #
 # --check compares with the committed file instead of writing it (CI,
-# with the same cargo-about version: 0.9.2). Offline after `cargo fetch`
+# with the same cargo-about version: 0.9.3). Offline after `cargo fetch`
 # (so the result doesn't depend on the network). Where cargo-about finds
 # no text with the crate's copyright, the crates list below gives it; a
 # crate missing from it fails (see "The crates' own texts").
