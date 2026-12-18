@@ -7,7 +7,7 @@ description = "Web page tabs of ren: the protocol between the window and its Ser
 version.workspace = true
 edition.workspace = true
 # Shared with Servo's helper, which builds with an older Rust than the
-# window (Slint 1.19 needs 1.95).
+# window (Blitz 0.3.0-beta.8 needs 1.96).
 rust-version = "1.92"
 license.workspace = true
 

@@ -13,8 +13,8 @@
 use std::sync::Arc;
 
 use anyrender::{
-    AntiAliasing, BoxShadowKind, Filter, Glyph, MaskMode, NonUniformRoundedRect, NormalizedCoord,
-    Paint, PaintRef, PaintScene, RenderContext,
+    AntiAliasing, BoxShadowKind, Filter, Glyph, GlyphPixelSnap, MaskMode, NonUniformRoundedRect,
+    NormalizedCoord, Paint, PaintRef, PaintScene, RenderContext,
 };
 use kurbo::{Affine, Shape, Stroke, Vec2};
 use peniko::{BlendMode, Color, Fill, FontData, StyleRef};
@@ -114,7 +114,7 @@ impl<P: PaintScene> PaintScene for SelectionPainter<'_, P> {
         &'s mut self,
         font: &'a FontData,
         font_size: f32,
-        hint: bool,
+        pixel_snap: GlyphPixelSnap,
         normalized_coords: &'a [NormalizedCoord],
         embolden: kurbo::Vec2,
         style: impl Into<StyleRef<'a>>,
@@ -128,7 +128,7 @@ impl<P: PaintScene> PaintScene for SelectionPainter<'_, P> {
         self.inner.draw_glyphs(
             font,
             font_size,
-            hint,
+            pixel_snap,
             normalized_coords,
             embolden,
             style,
