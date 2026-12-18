@@ -21,7 +21,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   <a href="https://github.com/pprkut/ren/actions/workflows/full-tests.yml"><img src="https://github.com/pprkut/ren/actions/workflows/full-tests.yml/badge.svg?branch=master" alt="Full Tests"></a>
   <a href="https://codecov.io/gh/pprkut/ren"><img src="https://codecov.io/gh/pprkut/ren/graph/badge.svg" alt="Coverage"></a>
   <a href="LICENSES/GPL-3.0-or-later.txt"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue" alt="Licence: GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/rust-1.95%2B-orange?logo=rust" alt="Rust 1.95 or newer">
+  <img src="https://img.shields.io/badge/rust-1.96%2B-orange?logo=rust" alt="Rust 1.96 or newer">
 </p>
 
 <picture>
@@ -119,7 +119,7 @@ checks that a file was built by the release's workflow.
 
 ### From source
 
-It needs Rust 1.95
+It needs Rust 1.96
 or newer and the fontconfig development files; the web page tabs need
 what Servo needs to build (clang, Python 3, and for SpiderMonkey a C++
 compiler; see [Servo's

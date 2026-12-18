@@ -89,7 +89,7 @@ sha1_smol|1.0.1|BSD-3-Clause|crate:LICENSE
 skia-bindings|0.157.0|MIT|notices/crates/rust-skia.txt
 skia-safe|0.157.0|MIT|notices/crates/rust-skia.txt
 taffy|0.15.1|MIT|notices/crates/taffy.txt
-taffy|0.16.1|MIT|notices/crates/taffy.txt
+taffy|0.17.0|MIT|notices/crates/taffy.txt
 void|1.0.2|MIT|notices/crates/rust-void.txt
 wayland-protocols-plasma|0.3.12|MIT|crate:plasma-wayland-protocols/src/protocols/wayland-eglstream-controller.xml:4-4 crate:LICENSE.txt
 wuff|0.2.10|MIT|notices/crates/wuff.txt

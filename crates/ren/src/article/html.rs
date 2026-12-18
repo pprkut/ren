@@ -24,11 +24,12 @@ use blitz_dom::{
 use blitz_html::{HtmlDocument, HtmlProvider};
 use blitz_traits::events::{
     BlitzKeyEvent, BlitzPointerEvent, BlitzPointerId, BlitzWheelDelta, BlitzWheelEvent, KeyState,
-    MouseEventButton, MouseEventButtons, PointerCoords, PointerDetails, UiEvent,
+    MouseEventButton, MouseEventButtons, PointerCoords, PointerDetails, UiEvent, UiEventData,
 };
 use blitz_traits::navigation::{NavigationOptions, NavigationProvider};
 use blitz_traits::net::{NetHandler, NetProvider, Request};
 use blitz_traits::shell::{ClipboardError, ColorScheme, ShellProvider, Viewport};
+use blitz_traits::time::Timestamp;
 use cursor_icon::CursorIcon;
 use keyboard_types::{Code, Key, Location, Modifiers};
 
@@ -488,6 +489,10 @@ fn text_blocks(doc: &HtmlDocument) -> Vec<(NodeId, usize)> {
 /// the frame buffers the window takes turns with.
 const RECORDED_FRAMES: usize = 2;
 
+/// Blitz's zoom on top of the view's scale (which the document's viewport
+/// has already): none.
+const NO_ZOOM: f64 = 1.0;
+
 /// The renderer of a view, and the drawing commands of its last frames.
 ///
 /// Besides its buffers for the size it paints, the renderer keeps copies
@@ -601,6 +606,7 @@ pub struct HtmlView {
     pressed_link: Option<String>,
     /// The match the find bar went to last, among all of the article's.
     found: Option<usize>,
+    /// The origin of the documents' clock (see [`Self::now`]).
     started: Instant,
 }
 
@@ -648,6 +654,12 @@ impl HtmlView {
         }
     }
 
+    /// The time on the documents' clock: frames and events are stamped
+    /// with it, and each document starts at the time it is shown.
+    fn now(&self) -> Timestamp {
+        Timestamp::from_duration(self.started.elapsed())
+    }
+
     fn viewport(&self) -> Viewport {
         Viewport::new(self.size.0, self.size.1, self.scale, self.color_scheme)
     }
@@ -679,6 +691,7 @@ impl HtmlView {
             font_ctx: Some(self.font_ctx.clone()),
             // No rayon thread pool for styling one article.
             style_threading: StyleThreading::Sequential,
+            time_origin: self.now(),
             ..Default::default()
         };
         // Drop the previous document (and its pending images) first, and
@@ -772,7 +785,7 @@ impl HtmlView {
     pub fn render(&mut self, buffer: &mut [u8], age: Option<usize>) -> (Duration, Duration) {
         self.shell.redraw.store(false, Ordering::Release);
         let (width, height) = self.size;
-        let scale = f64::from(self.scale);
+        let now = self.now();
         let Some(doc) = &mut self.doc else {
             buffer.fill(0);
             if let Some(renderer) = &mut self.renderer {
@@ -782,7 +795,7 @@ impl HtmlView {
         };
         let started = Instant::now();
         set_image_widths(doc, &self.net.shared.widths);
-        doc.resolve(self.started.elapsed().as_secs_f64());
+        doc.resolve_frame(now);
         let resolved = started.elapsed();
         let renderer = self
             .renderer
@@ -793,7 +806,7 @@ impl HtmlView {
             inner: &mut frame,
             selection,
         };
-        blitz_paint::paint_scene(&mut painter, doc, scale, width, height, 0, 0);
+        blitz_paint::paint_scene(&mut painter, doc, NO_ZOOM, width, height, 0, 0);
         let changed = age
             .and_then(|age| renderer.frames.get(age.checked_sub(1)?))
             .map_or(Damage::All, |old| {
@@ -810,7 +823,7 @@ impl HtmlView {
                     inner: scene,
                     selection,
                 };
-                blitz_paint::paint_scene(&mut painter, doc, scale, width, height, 0, 0);
+                blitz_paint::paint_scene(&mut painter, doc, NO_ZOOM, width, height, 0, 0);
             }),
         }
         renderer.frames.truncate(RECORDED_FRAMES - 1);
@@ -873,9 +886,9 @@ impl HtmlView {
             active_pointers: Arc::new(AtomicRefCell::new(Vec::new())),
         };
         let event = match kind {
-            PointerKind::Down(_) => UiEvent::PointerDown(event),
-            PointerKind::Up(_) => UiEvent::PointerUp(event),
-            PointerKind::Move => UiEvent::PointerMove(event),
+            PointerKind::Down(_) => UiEventData::PointerDown(event),
+            PointerKind::Up(_) => UiEventData::PointerUp(event),
+            PointerKind::Move => UiEventData::PointerMove(event),
         };
         self.handle(event);
         if kind == PointerKind::Up(Button::Left)
@@ -940,7 +953,7 @@ impl HtmlView {
             mods: mods.blitz(),
             element: Default::default(),
         };
-        self.handle(UiEvent::Wheel(event));
+        self.handle(UiEventData::Wheel(event));
     }
 
     /// A key press; `text` is the character for printable keys. Returns
@@ -968,7 +981,7 @@ impl HtmlView {
             state: KeyState::Pressed,
             text: Some(text.into()),
         };
-        self.handle(UiEvent::KeyDown(event));
+        self.handle(UiEventData::KeyDown(event));
         true
     }
 
@@ -1024,13 +1037,14 @@ impl HtmlView {
     /// list item). Returns which match it is (from 1; 0 for none) and how
     /// many there are; an empty `needle` takes the selection away.
     pub fn find(&mut self, needle: &str, match_case: bool, step: Step) -> (usize, usize) {
+        let now = self.now();
         let Some(doc) = &mut self.doc else {
             return (0, 0);
         };
         // The blocks of text exist after layout, which a document shown
         // just now hasn't had yet.
         set_image_widths(doc, &self.net.shared.widths);
-        doc.resolve(self.started.elapsed().as_secs_f64());
+        doc.resolve_frame(now);
         let mut all = Vec::new();
         for (id, _) in text_blocks(doc) {
             let Some(text) = doc
@@ -1113,7 +1127,8 @@ impl HtmlView {
         self.shell.set_clipboard_text(text).is_ok()
     }
 
-    fn handle(&mut self, event: UiEvent) {
+    fn handle(&mut self, data: UiEventData) {
+        let event = UiEvent::new(data, self.now());
         if let Some(doc) = &mut self.doc {
             doc.handle_ui_event(event);
         }
@@ -1211,6 +1226,32 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         false
+    }
+
+    /// At a scale of 2, a box of 25 CSS pixels covers 50 pixels: the
+    /// document is painted at the viewport's scale, once.
+    #[test]
+    fn paints_at_the_scale_once() {
+        let (width, height) = (200, 100);
+        let mut view = HtmlView::new(|| {}, None);
+        view.set_size(width, height, 2.0);
+        view.show(
+            r#"<html><body style="margin: 0"><div style="width: 25px; height: 25px; background: #c33"></div></body></html>"#,
+            Some(PAGE),
+            false,
+            Rgb(0, 0, 255),
+            false,
+        );
+        let mut buffer = vec![0; (width * height * 4) as usize];
+        view.render(&mut buffer, None);
+        let pixel = |x: u32, y: u32| {
+            let i = ((y * width + x) * 4) as usize;
+            buffer[i..i + 4].to_vec()
+        };
+        let background = pixel(190, 90);
+        assert_ne!(pixel(40, 40), background, "inside the box");
+        assert_eq!(pixel(60, 10), background, "right of the box");
+        assert_eq!(pixel(10, 60), background, "below the box");
     }
 
     #[test]
