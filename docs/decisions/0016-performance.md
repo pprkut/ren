@@ -344,6 +344,28 @@ dump, three rounds each:
 - The build without `html-view` is unchanged; plain text in the build
   with Blitz takes 0.3 MiB more, the binary again.
 
+### Blitz 0.3.0-beta.8 (2026-12-19)
+
+The upgrade from beta.6 (with Stylo 0.26, Parley 0.14, Taffy 0.17 and
+vello_cpu 0.5) was measured the same way, in one round:
+
+- **Without images, the first frame is faster:** its median drops by
+  21 % (13.6 to 10.8 ms). With images it moves from −4.5 to +20 %
+  (8.9 to 10.7 ms from their servers): variants that depend on the
+  network and on when images arrive, in one round.
+- **Memory is the same:** 0.2–0.6 MiB more RSS before and after the
+  first article, the same anonymous memory after the last without
+  images and with images from their servers. With images from the cache
+  it is 1.4 MiB less, with the dynamic mmap threshold 7 MiB less, the
+  variant that varies most between rounds (above). The peak moves from
+  −3 to +7.5 %, again in the variants with images. The binary is
+  0.3 MiB smaller (45.6 to 45.3 MiB in CI).
+- The build without `html-view` and plain text are unchanged.
+
+Blitz's `paint_scene` now takes a zoom on top of the viewport's scale
+instead of the scale; a test paints at a scale of 2, which the
+measurements, at 1, don't.
+
 ### Builds of the measurements
 
 The measurement scripts take `OUT_DIR` from the environment and left it
