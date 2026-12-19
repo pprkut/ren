@@ -347,20 +347,25 @@ dump, three rounds each:
 ### Blitz 0.3.0-beta.8 (2026-12-19)
 
 The upgrade from beta.6 (with Stylo 0.26, Parley 0.14, Taffy 0.17 and
-vello_cpu 0.5) was measured the same way, in one round:
+vello_cpu 0.5) was measured the same way, three rounds each:
 
-- **Without images, the first frame is faster:** its median drops by
-  21 % (13.6 to 10.8 ms). With images it moves from −4.5 to +20 %
-  (8.9 to 10.7 ms from their servers): variants that depend on the
-  network and on when images arrive, in one round.
-- **Memory is the same:** 0.2–0.6 MiB more RSS before and after the
-  first article, the same anonymous memory after the last without
-  images and with images from their servers. With images from the cache
-  it is 1.4 MiB less, with the dynamic mmap threshold 7 MiB less, the
-  variant that varies most between rounds (above). The peak moves from
-  −3 to +7.5 %, again in the variants with images. The binary is
-  0.3 MiB smaller (45.6 to 45.3 MiB in CI).
-- The build without `html-view` and plain text are unchanged.
+- **The first frame is the same:** −2 to +4 % with images (9.2–9.9 ms),
+  the rounds' ranges overlapping. Without images its median drops by
+  15 % (14.0 to 11.9 ms), but the rounds range over 12.1–14.3 and
+  9.8–14.3 ms, so it may be no faster.
+- **Memory is the same** as ren runs it: 0.2–0.7 % more RSS before,
+  after the first article and after the last (0.2–0.6 MiB, the binary
+  and Parley's fonts), the same anonymous memory after the last
+  (+0.1 to +0.3 %), and the peak 0 to +0.6 %.
+- **Except with glibc's dynamic mmap threshold:** anonymous memory after
+  the last article is 11.5 % higher (32.4 to 36.2 MiB, the rounds
+  32.2–33.6 against 34.6–37.4), RSS 4.8 % and the peak 2.4 %. A single
+  round before these showed the opposite (−17.5 %); the variant is the
+  one that varies most (above), and with ren's fixed threshold, which
+  it ships with, the same articles take 0.3 % more.
+- The build without `html-view` and plain text take 0.3 MiB more RSS,
+  the same anonymous memory. The binary is 0.3 MiB smaller in CI (45.6
+  to 45.3 MiB).
 
 Blitz's `paint_scene` now takes a zoom on top of the viewport's scale
 instead of the scale; a test paints at a scale of 2, which the
