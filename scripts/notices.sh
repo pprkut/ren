@@ -41,7 +41,7 @@ done
 # published version never changes) or in the repository (notices/crates/,
 # from the crate's repository: the crate doesn't include it). The text
 # replaces every one cargo-about found for those licences of the crate.
-# - aws-lc-rs, aws-lc-sys, libm: one file with several licences.
+# - libm: one file with several licences.
 # - dpi, sha1_smol: a file name cargo-about doesn't read as a licence.
 # - ring: cargo-about's workaround no longer fits its LICENSE, so the
 #   ISC headers of its source files come instead.
@@ -75,20 +75,19 @@ while IFS='|' read -r name version ids sources; do
         '{$name, $version, ids: ($ids | split(",")), $text}' >> "$work/crates.json"
 done <<'CRATES'
 alloc-stdlib|0.3.0|BSD-3-Clause|notices/crates/rust-alloc-no-stdlib.txt
-aws-lc-rs|1.20.0|ISC|crate:LICENSE:188-202
-aws-lc-sys|0.48.0|Apache-2.0,BSD-3-Clause,ISC|crate:LICENSE
 dpi|0.1.2|MIT|crate:LICENSE-LIBM-MIT
 libm|0.2.16|MIT|crate:LICENSE.txt:1-20 crate:LICENSE.txt:227-258
-mozjs_icu_normalizer_data|153.6.0|Unicode-3.0|notices/crates/icu4x.txt
+mozjs_icu_normalizer_data|153.8.0|Unicode-3.0|notices/crates/icu4x.txt
 nom-language|0.1.0|MIT|notices/crates/nom.txt
 qttypes|0.2.12|MIT|notices/crates/qmetaobject-rs.txt
 ring|0.17.14|ISC|crate:LICENSE-other-bits
 seahash|4.1.0|MIT|notices/crates/seahash.txt
-servo-script-bindings|0.8.0|BSD-3-Clause|notices/crates/ply.txt
+servo-script-bindings|0.9.0|BSD-3-Clause|notices/crates/ply.txt
 sha1_smol|1.0.1|BSD-3-Clause|crate:LICENSE
 skia-bindings|0.157.0|MIT|notices/crates/rust-skia.txt
 skia-safe|0.157.0|MIT|notices/crates/rust-skia.txt
 taffy|0.15.1|MIT|notices/crates/taffy.txt
+taffy|0.16.1|MIT|notices/crates/taffy.txt
 taffy|0.17.0|MIT|notices/crates/taffy.txt
 void|1.0.2|MIT|notices/crates/rust-void.txt
 wayland-protocols-plasma|0.3.12|MIT|crate:plasma-wayland-protocols/src/protocols/wayland-eglstream-controller.xml:4-4 crate:LICENSE.txt

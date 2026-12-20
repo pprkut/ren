@@ -61,7 +61,7 @@ SPDX-FileCopyrightText = "Copyright 2016-2025 Unicode, Inc."
 SPDX-License-Identifier = "Unicode-3.0"
 
 # The third-party notices: the licence texts in them have SPDX tags of
-# their own (aws-lc's), which aren't this file's.
+# their own (ICU's), which aren't this file's.
 [[annotations]]
 path = "THIRD-PARTY-NOTICES.html"
 precedence = "override"

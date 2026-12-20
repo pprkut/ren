@@ -132,7 +132,9 @@ rustls' fetched from its repository, which the offline run can't), or
 if a listed crate version isn't in the lock files any more. So an
 update that brings one shows in CI's `notices --check`. Since the
 texts have SPDX tags of their own (aws-lc's), `REUSE.toml` annotates the
-file instead of its header (`precedence = "override"`).
+file instead of its header (`precedence = "override"`). Since Servo 0.9
+the helper builds without aws-lc, and its entries left the list; ICU's
+texts have tags too, so the annotation stays.
 
 cargo-about 0.9.2 and 0.9.3 write the same file with the list, so CI
 moved to 0.9.3, the version on the desktop.

@@ -49,6 +49,8 @@ one and three tabs and after closing them all.
   maintenance on every Servo upgrade.
 - The embedder has to pick rustls' crypto provider, as Servo's networking
   has both ring and aws-lc-rs; ren installs ring's, which it already uses.
+  *Since Servo 0.9* aws-lc-rs is a default feature of Servo's, which the
+  helper doesn't enable: it builds without aws-lc.
 
 ### The engine (`tabs/`)
 
