@@ -294,8 +294,9 @@ impl WebViewDelegate for Delegate {
 
     /// Drop-downs, context menus, colour and file pickers and the
     /// `alert`, `confirm` and `prompt` dialogs of the page shown go to the
-    /// window. Input methods aren't passed on (0017), and controls of
-    /// hidden tabs are dismissed.
+    /// window. Input methods aren't passed on (0017), nor are tooltips
+    /// (`title`, an image's `alt`), and controls of hidden tabs are
+    /// dismissed.
     fn show_embedder_control(&self, webview: WebView, control: EmbedderControl) {
         if self.active.get() != Some(webview.id()) {
             return;
@@ -362,7 +363,7 @@ impl WebViewDelegate for Delegate {
                 },
                 Control::Files(picker),
             ),
-            EmbedderControl::InputMethod(_) => return,
+            EmbedderControl::InputMethod(_) | EmbedderControl::Tooltip(_) => return,
         };
         self.next_control.set(number.wrapping_add(1));
         // The window doesn't tell when a menu was closed without a choice:
