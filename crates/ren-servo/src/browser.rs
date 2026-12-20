@@ -18,8 +18,8 @@ use ren_tabs::{
 use servo::{
     ColorPicker, ContextMenu, CreateNewWebViewRequest, DevicePoint, EmbedderControl,
     EmbedderControlId, EventLoopWaker, FilePicker, InputEvent, KeyState, KeyboardEvent, LoadStatus,
-    Location, MouseButtonAction, MouseButtonEvent, MouseMoveEvent, NavigationRequest, Opts,
-    RenderingContext, SelectElement, Servo, ServoBuilder, SimpleDialog, Theme,
+    Location, Modifiers, MouseButtonAction, MouseButtonEvent, MouseMoveEvent, NavigationRequest,
+    Opts, RenderingContext, SelectElement, Servo, ServoBuilder, SimpleDialog, Theme,
     WebRenderDebugOption, WebResourceLoad, WebResourceResponse, WebView, WebViewBuilder,
     WebViewDelegate, WebViewId, WheelDelta, WheelEvent, WheelMode,
 };
@@ -753,6 +753,9 @@ impl Browser {
                     mode: WheelMode::DeltaPixel,
                 },
                 point(x, y),
+                // The window sends no modifiers with the wheel; Shift
+                // would turn a vertical scroll horizontal.
+                Modifiers::empty(),
             )),
             Input::Key { key, mods, down } => {
                 InputEvent::Keyboard(KeyboardEvent::new_without_event(
