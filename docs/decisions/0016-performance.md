@@ -371,6 +371,27 @@ Blitz's `paint_scene` now takes a zoom on top of the viewport's scale
 instead of the scale; a test paints at a scale of 2, which the
 measurements, at 1, don't.
 
+### Servo 0.9 (2026-12-21)
+
+The upgrade from Servo 0.8 (with HarfRust in place of HarfBuzz, and
+without aws-lc) was measured with `just measure-compare master servo-0.9
+measure-tabs.sh` on the dump, three rounds each:
+
+- **The helper takes less memory with one tab:** 2.2–2.5 % less RSS in
+  every variant with Servo (178.5–188.3 MiB against 182.7–192.5, about
+  4.5 MiB), the rounds' ranges apart. With three tabs it varies with the
+  pages: −5.9 to +2.1 % (247–258 MiB against 244–263), the ranges
+  overlapping.
+- **The window is the same:** RSS −0.7 to +0.3 %, anonymous memory the
+  same but for Skia's, which varies by about 1 MiB between rounds in
+  both builds. The frame to the UI is the same (−3.4 to +1.1 %, 9.2–11.1
+  ms), and so are the scrolling frames and the window's CPU.
+- **The helper's CPU while scrolling** is the same or lower (−11 to +3 %,
+  32–36 % of a core), within the rounds' spread. Starting and stopping
+  Servo stay at 0.5–2 ms; the changes there are noise.
+- The variants with the stand-in for the helper (`synthetic*`) don't run
+  Servo and are unchanged, as they should be.
+
 ### Builds of the measurements
 
 The measurement scripts take `OUT_DIR` from the environment and left it
