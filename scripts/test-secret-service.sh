@@ -23,8 +23,10 @@ data=$(mktemp -d)
 trap 'kill "${GNOME_KEYRING_PID:-}" 2>/dev/null || true; rm -rf "$data"' EXIT
 export XDG_DATA_HOME=$data
 # A new login keyring with the password "test", unlocked; it becomes the
-# default collection.
-eval "$(printf test | gnome-keyring-daemon --unlock --components=secrets)"
+# default collection. Assigned first: in eval's arguments, a daemon that
+# fails to start wouldn't stop the script.
+environment=$(printf test | gnome-keyring-daemon --unlock --components=secrets)
+eval "$environment"
 export GNOME_KEYRING_PID
 
 cargo test --locked -p ren-settings --test secret_service "$@" -- --ignored --nocapture
