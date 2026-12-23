@@ -50,7 +50,11 @@ jobs:
       - id: version
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        run: echo "version=$(just release-check "$TAG")" >> "$GITHUB_OUTPUT"
+        # Assigned first: in echo's arguments, a failed check wouldn't fail
+        # the step.
+        run: |
+          version=$(just release-check "$TAG")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   # Built on each architecture's own runner, without the build cache: a
   # release is built from nothing but the tag. On Ubuntu 22.04 for its
