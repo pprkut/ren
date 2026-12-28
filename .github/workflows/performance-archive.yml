@@ -61,7 +61,7 @@ jobs:
           fi
           echo "number=$number" >>"$GITHUB_OUTPUT"
 
-      - uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1 # v0.6.19
+      - uses: bencherdev/bencher@c6b42f11edb51a77f1df038b1b5a9f0108a03d2b # v0.6.21
         if: steps.pr.outputs.number
 
       # A pull request that was never measured has no branch.
